@@ -107,6 +107,7 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
         <button id="tScale" role="tab" aria-selected="true">① 음계 살펴보기</button>
         <button id="tFind" role="tab" aria-selected="false">② 직접 찾기</button>
         <button id="tChord" role="tab" aria-selected="false">③ 주요 3화음</button>
+        <button id="tSong" role="tab" aria-selected="false">④ 같은 노래</button>
       </div>
       <span class="lab" style="margin-left:8px">건반 글자</span>
       <button class="chip" data-lbl="name" aria-pressed="true">음이름</button>
@@ -174,6 +175,20 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
       <p class="note">먼저 Ⅰ 화음을 들려준 뒤 문제 화음이 나와요.</p>
     </div>
   </div>
+
+  <!-- 4 -->
+  <div id="pSong" class="card hidden">
+    <h2>같은 노래, 다른 느낌</h2>
+    <div class="row" id="songs" style="margin-bottom:10px"></div>
+    <div class="row">
+      <button class="btn chordbtn" id="songMaj" aria-pressed="false"></button>
+      <button class="btn chordbtn" id="songMin" aria-pressed="false"></button>
+      <button class="btn" id="songBoth">이어서 듣기</button>
+      <button class="btn" id="songStop">멈춤</button>
+    </div>
+    <p class="msg" id="songMsg" style="margin:10px 0 0"></p>
+    <p class="note">단조는 셋째, 여섯째, 일곱째 음이 반음 낮아요.</p>
+  </div>
 </div>
 <script>
 (function(){
@@ -186,12 +201,22 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
       third:[3,3,4],csol:[["라","도","미"],["레","파","라"],["미","솔♯","시"]]}};
   function applyMode(m){MAJ=MODE[m].steps;SOL=MODE[m].sol;KEYS=MODE[m].keys;}
   applyMode("maj");
-  var S={mode:"maj",key:1,tab:"scale",lbl:"name",found:0,reveal:false,arp:false,quiz:null};
+  var S={mode:"maj",key:1,tab:"scale",lbl:"name",found:0,reveal:false,arp:false,quiz:null,song:0,cmp:"maj"};
+  /* 같은 노래: [음계의 몇째 음(0부터), 박] */
+  var SONGS=[{n:"작은 별",m:[[0,1],[0,1],[4,1],[4,1],[5,1],[5,1],[4,2],[3,1],[3,1],[2,1],[2,1],[1,1],[1,1],[0,2]]},
+    {n:"비행기",m:[[2,1],[1,1],[0,1],[1,1],[2,1],[2,1],[2,2],[1,1],[1,1],[1,2],[2,1],[4,1],[4,2],[2,1],[1,1],[0,1],[1,1],[2,1],[2,1],[2,2],[1,1],[1,1],[2,1],[1,1],[0,4]]},
+    {n:"나비야",m:[[4,1],[2,1],[2,2],[3,1],[1,1],[1,2],[0,1],[1,1],[2,1],[3,1],[4,1],[4,1],[4,2]]}];
   function $(id){return document.getElementById(id);}
   function acc(pc,li){return ((pc-NAT[li])%12+18)%12-6;}
   function nm(li,a){return (a>0?"올림":a<0?"내림":"")+KO[li];}
   function en(li,a){return EN[li]+(a>0?"♯":a<0?"♭":"");}
   function scale(k){var K=KEYS[k],t=60+K.pc,out=[];for(var d=0;d<8;d++){var li=(K.li+d)%7,m=t+MAJ[d];out.push({midi:m,li:li,acc:acc(m%12,li),deg:d});}return out;}
+  function pscale(mode){var K=KEYS[S.key],t=60+K.pc,st=MODE[mode].steps,out=[];for(var d=0;d<8;d++){var li=(K.li+d)%7,m=t+st[d];out.push({midi:m,li:li,acc:acc(m%12,li),deg:d});}return out;}
+  function pname(mode){var K=KEYS[S.key];return nm(K.li,acc(K.pc,K.li))+MODE[mode].suffix;}
+  function playSong(mode,done){var id=++seqId,sc=pscale(mode),beat=400,t=0;S.cmp=mode;render();
+    $("songMsg").className="msg";$("songMsg").textContent=(mode==="maj"?"☀️ ":"🌙 ")+pname(mode)+"로 듣는 중";
+    SONGS[S.song].m.forEach(function(x){var m=sc[x[0]].midi,d=x[1]*beat;setTimeout(function(){if(id!==seqId)return;tone(m,0,x[1]*.4+.5);flash(m,d*.85);},t);t+=d;});
+    setTimeout(function(){if(id!==seqId)return;if(done)done();else $("songMsg").textContent="어떤 느낌이 달랐나요?";},t+200);}
   function naive(k){var K=KEYS[k],t=60+K.pc,out=[t];for(var d=1;d<7;d++){out.push(t+((NAT[(K.li+d)%7]-K.pc)%12+12)%12);}out.push(t+12);return out;}
   function keyName(k){var K=KEYS[k];return nm(K.li,acc(K.pc,K.li))+MODE[S.mode].suffix;}
   function sig(k){var sc=scale(k).slice(0,7),sh=sc.filter(function(n){return n.acc>0;}),fl=sc.filter(function(n){return n.acc<0;});
@@ -234,7 +259,10 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
 
   /* ---------- render ---------- */
   function render(){
-    var sc=scale(S.key),by={};sc.forEach(function(n){by[n.midi]=n;});
+    var song=S.tab==="song",sc=scale(S.key),kc=song?pscale(S.cmp):sc,LSOL=song?MODE[S.cmp].sol:SOL,by={};kc.forEach(function(n){by[n.midi]=n;});
+    $("songMaj").textContent="☀️ "+pname("maj");$("songMin").textContent="🌙 "+pname("min");
+    $("songMaj").setAttribute("aria-pressed",S.cmp==="maj");$("songMin").setAttribute("aria-pressed",S.cmp==="min");
+    Array.prototype.forEach.call($("songs").children,function(c,i){c.setAttribute("aria-pressed",i===S.song?"true":"false");});
     var hide=(S.tab==="find"&&!S.reveal);
     for(var m=60;m<=84;m++){var e=keyEl[m],n=by[m],pc=m%12,white=pc in WI,shown=n&&(!hide||n.deg<S.found);
       e.classList.toggle("in",!!shown&&!(hide));e.classList.toggle("ok",!!(hide&&shown));
@@ -242,11 +270,11 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
       e.classList.toggle("dim",white&&!n&&!hide);
       var txt="";
       if(S.lbl==="name"){ if(shown||(n&&!hide)) txt=(white?nm(n.li,n.acc):(n.acc>0?"올림\n":"내림\n")+KO[n.li])+"<em>"+(white?"<br>":"\n")+en(n.li,n.acc)+"</em>"; else if(white) txt=KO[WI[pc]]+"<em><br>"+EN[WI[pc]]+"</em>"; }
-      else if(S.lbl==="sol"){ if(shown||(n&&!hide)) txt=SOL[n.deg]; }
+      else if(S.lbl==="sol"){ if(shown||(n&&!hide)) txt=LSOL[n.deg]; }
       e.innerHTML=txt;}
     // arcs
     var a="",upto=hide?S.found:8;
-    for(var i=1;i<upto;i++){var x1=cx(sc[i-1].midi),x2=cx(sc[i].midi),h=(MAJ[i]-MAJ[i-1]===1),mx=(x1+x2)/2;
+    for(var i=1;i<upto;i++){var x1=cx(kc[i-1].midi),x2=cx(kc[i].midi),h=(kc[i].midi-kc[i-1].midi===1),mx=(x1+x2)/2;
       a+='<g class="'+(h?"h":"")+'"><path d="M'+x1+' 6 Q'+mx+' 46 '+x2+' 6"/><text x="'+mx+'" y="66">'+(h?"반":"온")+'</text></g>';}
     $("arcs").innerHTML=a;
     // key chips
@@ -283,13 +311,17 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
   function relName(){var o=S.mode==="maj"?"min":"maj",K=MODE[o].keys[S.key];return nm(K.li,acc(K.pc,K.li))+MODE[o].suffix;}
   function buildKeys(){$("keys").innerHTML="";KEYS.forEach(function(K,i){var b=document.createElement("button");b.className="chip";var s=sig(i);b.innerHTML=keyName(i)+"<small>"+(s.type?s.type+s.list.length:"조표 없음")+"</small>";
     b.addEventListener("click",function(){S.key=i;seqId++;resetFind();S.quiz=null;$("quizMsg").textContent="";$("chordMsg").textContent="";render();});$("keys").appendChild(b);});}
-  function setMode(m){S.mode=m;applyMode(m);seqId++;$("mMaj").setAttribute("aria-selected",m==="maj");$("mMin").setAttribute("aria-selected",m==="min");buildKeys();resetFind();S.quiz=null;$("quizMsg").textContent="";$("chordMsg").textContent="";render();}
+  function setMode(m){S.mode=m;S.cmp=m;$("songMsg").textContent="";applyMode(m);seqId++;$("mMaj").setAttribute("aria-selected",m==="maj");$("mMin").setAttribute("aria-selected",m==="min");buildKeys();resetFind();S.quiz=null;$("quizMsg").textContent="";$("chordMsg").textContent="";render();}
   $("mMaj").onclick=function(){setMode("maj");};$("mMin").onclick=function(){setMode("min");};
   buildKeys();
-  function setTab(t){S.tab=t;seqId++;$("tScale").setAttribute("aria-selected",t==="scale");$("tFind").setAttribute("aria-selected",t==="find");$("tChord").setAttribute("aria-selected",t==="chord");
+  function setTab(t){S.tab=t;seqId++;$("tScale").setAttribute("aria-selected",t==="scale");$("tFind").setAttribute("aria-selected",t==="find");$("tChord").setAttribute("aria-selected",t==="chord");$("tSong").setAttribute("aria-selected",t==="song");$("pSong").classList.toggle("hidden",t!=="song");if(t==="song"){S.cmp=S.mode;$("songMsg").textContent="";}
     $("pScale").classList.toggle("hidden",t!=="scale");$("pFind").classList.toggle("hidden",t!=="find");$("pChord").classList.toggle("hidden",t!=="chord");
     if(t==="find")resetFind();render();}
-  $("tScale").onclick=function(){setTab("scale");};$("tFind").onclick=function(){setTab("find");};$("tChord").onclick=function(){setTab("chord");};
+  $("tScale").onclick=function(){setTab("scale");};$("tFind").onclick=function(){setTab("find");};$("tChord").onclick=function(){setTab("chord");};$("tSong").onclick=function(){setTab("song");};
+  SONGS.forEach(function(o,i){var b=document.createElement("button");b.className="chip";b.textContent=o.n;b.onclick=function(){S.song=i;seqId++;$("songMsg").textContent="";render();};$("songs").appendChild(b);});
+  $("songMaj").onclick=function(){playSong("maj");};$("songMin").onclick=function(){playSong("min");};
+  $("songBoth").onclick=function(){playSong("maj",function(){playSong("min");});};
+  $("songStop").onclick=function(){seqId++;$("songMsg").textContent="";};
   Array.prototype.forEach.call(document.querySelectorAll("[data-lbl]"),function(b){b.onclick=function(){S.lbl=b.dataset.lbl;Array.prototype.forEach.call(document.querySelectorAll("[data-lbl]"),function(o){o.setAttribute("aria-pressed",o===b);});render();};});
   $("playScale").onclick=function(){playSeq(scale(S.key).map(function(n){return n.midi;}));};
   $("playNaive").onclick=function(){playSeq(naive(S.key));};
