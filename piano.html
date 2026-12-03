@@ -185,6 +185,7 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
       <button class="btn chordbtn" id="songMin" aria-pressed="false"></button>
       <button class="btn" id="songBoth">이어서 듣기</button>
       <button class="btn" id="songStop">멈춤</button>
+      <button class="btn" id="songAcmp" aria-pressed="true">반주</button>
     </div>
     <p class="msg" id="songMsg" style="margin:10px 0 0"></p>
     <p class="note">단조는 셋째, 여섯째, 일곱째 음이 반음 낮아요.</p>
@@ -201,11 +202,11 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
       third:[3,3,4],csol:[["라","도","미"],["레","파","라"],["미","솔♯","시"]]}};
   function applyMode(m){MAJ=MODE[m].steps;SOL=MODE[m].sol;KEYS=MODE[m].keys;}
   applyMode("maj");
-  var S={mode:"maj",key:1,tab:"scale",lbl:"name",found:0,reveal:false,arp:false,quiz:null,song:0,cmp:"maj"};
+  var S={mode:"maj",key:1,tab:"scale",lbl:"name",found:0,reveal:false,arp:false,quiz:null,acmp:true,song:0,cmp:"maj"};
   /* 같은 노래: [음계의 몇째 음(0부터), 박] */
-  var SONGS=[{n:"작은 별",m:[[0,1],[0,1],[4,1],[4,1],[5,1],[5,1],[4,2],[3,1],[3,1],[2,1],[2,1],[1,1],[1,1],[0,2]]},
-    {n:"비행기",m:[[2,1],[1,1],[0,1],[1,1],[2,1],[2,1],[2,2],[1,1],[1,1],[1,2],[2,1],[4,1],[4,2],[2,1],[1,1],[0,1],[1,1],[2,1],[2,1],[2,2],[1,1],[1,1],[2,1],[1,1],[0,4]]},
-    {n:"나비야",m:[[4,1],[2,1],[2,2],[3,1],[1,1],[1,2],[0,1],[1,1],[2,1],[3,1],[4,1],[4,1],[4,2]]}];
+  var SONGS=[{n:"작은 별",m:[[0,1],[0,1],[4,1],[4,1],[5,1],[5,1],[4,2],[3,1],[3,1],[2,1],[2,1],[1,1],[1,1],[0,2]],c:[0,0,1,0,1,0,2,0]},
+    {n:"비행기",m:[[2,1],[1,1],[0,1],[1,1],[2,1],[2,1],[2,2],[1,1],[1,1],[1,2],[2,1],[4,1],[4,2],[2,1],[1,1],[0,1],[1,1],[2,1],[2,1],[2,2],[1,1],[1,1],[2,1],[1,1],[0,4]],c:[0,0,0,0,2,2,0,0,0,0,0,0,2,2,0,0]},
+    {n:"나비야",m:[[4,1],[2,1],[2,2],[3,1],[1,1],[1,2],[0,1],[1,1],[2,1],[3,1],[4,1],[4,1],[4,2]],c:[0,0,2,2,0,0,0,0]}];
   function $(id){return document.getElementById(id);}
   function acc(pc,li){return ((pc-NAT[li])%12+18)%12-6;}
   function nm(li,a){return (a>0?"올림":a<0?"내림":"")+KO[li];}
@@ -216,6 +217,7 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
   function playSong(mode,done){var id=++seqId,sc=pscale(mode),beat=400,t=0;S.cmp=mode;render();
     $("songMsg").className="msg";$("songMsg").textContent=(mode==="maj"?"☀️ ":"🌙 ")+pname(mode)+"로 듣는 중";
     SONGS[S.song].m.forEach(function(x){var m=sc[x[0]].midi,d=x[1]*beat;setTimeout(function(){if(id!==seqId)return;tone(m,0,x[1]*.4+.5);flash(m,d*.85);},t);t+=d;});
+    if(S.acmp)SONGS[S.song].c.forEach(function(ci,j){setTimeout(function(){if(id!==seqId)return;var r=sc[0].midi-12+[0,5,7][ci];[r,r+MODE[mode].third[ci],r+7].forEach(function(m){tone(m,0,beat*2/1000+.25,.13);});},j*beat*2);});
     setTimeout(function(){if(id!==seqId)return;if(done)done();else $("songMsg").textContent="어떤 느낌이 달랐나요?";},t+200);}
   function naive(k){var K=KEYS[k],t=60+K.pc,out=[t];for(var d=1;d<7;d++){out.push(t+((NAT[(K.li+d)%7]-K.pc)%12+12)%12);}out.push(t+12);return out;}
   function keyName(k){var K=KEYS[k];return nm(K.li,acc(K.pc,K.li))+MODE[S.mode].suffix;}
@@ -228,8 +230,8 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
   var AC=null,master=null;
   function audio(){if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();var comp=AC.createDynamicsCompressor();master=AC.createGain();master.gain.value=.55;master.connect(comp);comp.connect(AC.destination);}
     if(AC.state==="suspended")AC.resume();return AC;}
-  function tone(m,when,dur){var a=audio();if(!a)return;var t=a.currentTime+(when||0),f=440*Math.pow(2,(m-69)/12),g=a.createGain();dur=dur||1.5;
-    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.42,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);g.connect(master);
+  function tone(m,when,dur,vol){var a=audio();if(!a)return;var t=a.currentTime+(when||0),f=440*Math.pow(2,(m-69)/12),g=a.createGain();dur=dur||1.5;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.42,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);g.connect(master);
     [["triangle",1,1],["sine",2,.28],["sine",3,.1]].forEach(function(p){var o=a.createOscillator(),og=a.createGain();o.type=p[0];o.frequency.value=f*p[1];og.gain.value=p[2];o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+.05);});}
   var seqId=0;
   function flash(m,ms,cls){var e=keyEl[m];if(!e)return;e.classList.add(cls||"on");setTimeout(function(){e.classList.remove(cls||"on");},ms);}
@@ -321,6 +323,7 @@ header{border-bottom:0;padding-bottom:0}h1{font-size:clamp(26px,4vw,36px)}h2{fon
   SONGS.forEach(function(o,i){var b=document.createElement("button");b.className="chip";b.textContent=o.n;b.onclick=function(){S.song=i;seqId++;$("songMsg").textContent="";render();};$("songs").appendChild(b);});
   $("songMaj").onclick=function(){playSong("maj");};$("songMin").onclick=function(){playSong("min");};
   $("songBoth").onclick=function(){playSong("maj",function(){playSong("min");});};
+  $("songAcmp").onclick=function(){S.acmp=!S.acmp;this.setAttribute("aria-pressed",S.acmp);};
   $("songStop").onclick=function(){seqId++;$("songMsg").textContent="";};
   Array.prototype.forEach.call(document.querySelectorAll("[data-lbl]"),function(b){b.onclick=function(){S.lbl=b.dataset.lbl;Array.prototype.forEach.call(document.querySelectorAll("[data-lbl]"),function(o){o.setAttribute("aria-pressed",o===b);});render();};});
   $("playScale").onclick=function(){playSeq(scale(S.key).map(function(n){return n.midi;}));};
