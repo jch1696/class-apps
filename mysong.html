@@ -221,7 +221,7 @@ html[data-subject="mus"] .tool[aria-pressed="true"]{background:#FFF3D6}
     var r=+svg.dataset.r, col=Math.floor((p.x-X0)/barW()); if(p.x<X0||col<0||col>=BPR)return;
     var bi=r*BPR+col; if(bi>=S.nbar)return;
     if(used(bi)+tool.d>cap()){ var bf=svg.querySelector('[data-bf="'+bi+'"]'); if(bf){bf.classList.add('bad');setTimeout(function(){bf.classList.remove('bad');},450);} return; }
-    snap(); var nn={d:tool.d,p:tool.rest?null:sOf(p.y),l:''}; S.bars[bi].push(nn); sel={b:bi,i:S.bars[bi].length-1};
+    snap(); var nn={d:tool.d,p:tool.rest?null:sOf(p.y),l:''}; var at=S.bars[bi].length, tt=0; S.bars[bi].some(function(n,k){ if(noteX(bi,tt)>p.x){at=k;return true;} tt+=n.d; return false; }); S.bars[bi].splice(at,0,nn); sel={b:bi,i:at};
     if(nn.p!=null){tone(midi(nn.p),.3); drag={svg:svg,snapped:true};}
     render();
   });
@@ -235,7 +235,7 @@ html[data-subject="mus"] .tool[aria-pressed="true"]{background:#FFF3D6}
   $('score').addEventListener('input',function(e){var t=e.target; if(t.dataset.b==null)return; var n=S.bars[+t.dataset.b][+t.dataset.i]; if(n){n.l=t.value;save();}});
 
   function move(d){var n=sel&&S.bars[sel.b][sel.i]; if(!n||n.p==null)return; var s=Math.max(0,Math.min(12,n.p+d)); if(s===n.p)return; snap(); n.p=s; tone(midi(s),.3); render();}
-  function del(){if(!sel||!S.bars[sel.b][sel.i])return; snap(); S.bars[sel.b].splice(sel.i,1); sel=null; render();}
+  function del(){if(!sel||!S.bars[sel.b][sel.i])return; snap(); var bar=S.bars[sel.b], n=bar[sel.i]; if(n.p!=null&&sel.i<bar.length-1){n.p=null;n.l='';} else {bar.splice(sel.i,1); sel=null;} render();}
   $('up').onclick=function(){move(1);}; $('down').onclick=function(){move(-1);}; $('del').onclick=del;
   $('undo').onclick=function(){if(!undoStack.length)return; var u=JSON.parse(undoStack.pop()); S.sig=u.sig; S.nbar=u.nbar; S.bars=u.bars; S.ch=u.ch||[]; S.ch2=u.ch2||[]; fit(); stop(); sel=null; render();};
   $('clear').onclick=function(){if(!S.bars.some(function(b){return b.length;})&&!S.ch.some(Boolean)&&!S.ch2.some(Boolean))return; if(!confirm('모두 지울까요?'))return; snap(); S.bars=S.bars.map(function(){return [];}); S.ch=S.ch.map(function(){return '';}); S.ch2=S.ch2.map(function(){return '';}); sel=null; render();};
