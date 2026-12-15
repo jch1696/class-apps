@@ -29,6 +29,17 @@
 .ch button{font-size:40px;height:84px;border-radius:18px;border:3px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
 .ch button.o{background:#DDF3E4;border-color:var(--ok)}.ch button.x{background:#FBE1DD;border-color:var(--bad)}
 .qmsg{font-family:var(--display);font-size:24px;min-height:34px}
+.lstep{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
+.lstep i{width:16px;height:16px;border-radius:50%;background:var(--surface2);border:2px solid var(--line)}.lstep i.o{background:var(--green);border-color:var(--green)}.lstep i.now{background:var(--accent);border-color:var(--accent)}
+.lsay{font-family:var(--display);font-size:clamp(22px,3.2vw,30px);text-align:center;background:#FFF3B8;border:2px solid #E2C23F;border-radius:16px;padding:10px 14px}
+.lbody{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:16px;min-height:230px;justify-content:center}
+.tbl{display:flex;flex-wrap:wrap;gap:12px 14px;justify-content:center}
+.tbl .cw small,.eq .cw small{font-family:var(--display);font-size:20px;color:var(--ink);font-weight:400}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:center}
+.eq>b{font-family:var(--display);font-weight:400;font-size:44px;min-width:56px;text-align:center}
+.eq .op{font-family:var(--display);font-size:30px;color:var(--muted);padding-bottom:26px}
+.eq .cell{--d:26px}
+.mirn{width:100%;text-align:center;font-family:var(--display);font-size:20px;color:var(--accent)}
 @media print{.out{justify-content:flex-start}}
 </style></head><body>
 <div class="wrap">
@@ -74,26 +85,51 @@ function toCells(s,abbr,prev,next){
 function convert(text,abbr){ var cs=text.split(''), ps=cs.map(split), res=[];
   cs.forEach(function(ch,i){ if(ps[i]) res.push({ch:ch,cells:toCells(ps[i],abbr,i>0?ps[i-1]:null,ps[i+1]||null)}); else if(ch===' '&&res.length) res.push({ch:' ',cells:[]}); });
   return res; }
+function mir(d){ return d.split('').map(function(c){ return '456123'.charAt(+c-1); }).sort().join(''); }
 function cellHtml(d,cls){ var h='<span class="cell'+(cls?' '+cls:'')+'" role="img" aria-label="점 '+d.split('').join(' ')+'">'; for(var k=1;k<=6;k++) h+='<i class="'+(d.indexOf(k)>=0?'on':'')+'"></i>'; return h+'</span>'; }
 
-var tabNo=0, S=CC.get('ccBraille',{name:'',abbr:true}), dots=[0,0,0,0,0,0], Q=null;
+var tabNo=0, S=CC.get('ccBraille',{name:'',abbr:true}), dots=[0,0,0,0,0,0], Q=null, LN=0, seq=0;
 function tab(i){ tabNo=i; render(); }
 function render(){
-  $('steps').innerHTML=['✍️ 내 이름','👆 점 찍기','❓ 맞히기'].map(function(t,i){ return '<button aria-selected="'+(i===tabNo)+'" onclick="tab('+i+')">'+t+'</button>'; }).join('');
-  [rName,rPlay,rQuiz][tabNo]();
+  $('steps').innerHTML=['📖 배우기','✍️ 내 이름','👆 점 찍기','❓ 맞히기'].map(function(t,i){ return '<button aria-selected="'+(i===tabNo)+'" onclick="tab('+i+')">'+t+'</button>'; }).join('');
+  [rLearn,rName,rPlay,rQuiz][tabNo]();
 }
+/* 배우기: 점자 찍는 방법을 차례로 */
+function grid(map,keys,suffix){ return '<div class="tbl">'+keys.map(function(k){ var d=map[k]; if(d.join) d=d[0]; return '<span class="cw">'+cellHtml(d)+'<small>'+k+(suffix||'')+'</small></span>'; }).join('')+'</div>'; }
+function sylRow(text,abbr,m){ var r=convert(text,abbr), cs=[]; r.forEach(function(x){ cs=cs.concat(x.cells); }); if(m) cs=cs.slice().reverse().map(function(c){ return {d:mir(c.d),lab:c.lab}; });
+  return '<div class="eq"><b>'+esc(text)+'</b><span class="op">=</span>'+cs.map(function(c){ return '<span class="cw">'+cellHtml(c.d)+'<small>'+esc(c.lab||'\u00a0')+'</small></span>'; }).join('<span class="op">+</span>')+'</div>'; }
+var LS=[
+ ['한 칸에 점이 6개예요. 1번부터 차례로 눌러 보세요.',function(){ var h='<span class="cell big" id="seqCell">'; for(var k=1;k<=6;k++) h+='<i class="'+(k<=seq?'on':'')+'" data-k="'+k+'">'+k+'</i>'; return h+'</span><div class="qmsg">'+(seq>=6?'⭕ 왼쪽 1 2 3, 오른쪽 4 5 6':'')+'</div>'; }],
+ ['첫소리 자음이에요. ㅇ은 찍지 않아요.',function(){ return grid(CHO,Object.keys(CHO)); }],
+ ['모음이에요.',function(){ return grid(JUNG,'ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㅐㅔ'.split('')); }],
+ ['받침은 첫소리와 모양이 달라요.',function(){ return grid(JONG,Object.keys(JONG).filter(function(k){ return k!=='ㅆ'; }))+'<div class="eq"><span class="cw">'+cellHtml(CHO['ㄱ'])+'<small>첫소리 ㄱ</small></span><span class="op">≠</span><span class="cw">'+cellHtml(JONG['ㄱ'])+'<small>받침 ㄱ</small></span></div>'; }],
+ ['첫소리, 모음, 받침 차례로 찍어요.',function(){ return sylRow('곰',false)+sylRow('우',false)+sylRow('별',false); }],
+ ['자주 쓰는 글자는 줄여서 찍어요.',function(){ return sylRow('가',false)+'<div class="qmsg">⬇</div>'+sylRow('가',true)+sylRow('별',true); }],
+ ['점판에 찍을 때는 뒤집어서, 오른쪽부터 찍어요.',function(){ return '<div class="note">읽을 때</div>'+sylRow('곰',false)+'<div class="note">찍을 때 ←</div>'+sylRow('곰',false,true); }]
+];
+function rLearn(){ var st=LS[LN];
+  $('main').innerHTML='<section class="pn"><div class="lstep">'+LS.map(function(_,i){ return '<i class="'+(i===LN?'now':i<LN?'o':'')+'"></i>'; }).join('')+'</div>'+
+    '<div class="lsay">'+esc(st[0])+'</div><div class="lbody">'+st[1]()+'</div>'+
+    '<div class="line" style="justify-content:space-between;margin-top:14px"><button class="b" onclick="lgo(-1)"'+(LN?'':' style="visibility:hidden"')+'>◀ 앞으로</button>'+
+    (LN<LS.length-1?'<button class="b pri" onclick="lgo(1)">다음 ▶</button>':'<button class="b pri big" onclick="tab(1)">내 이름 만들기 ▶</button>')+'</div></section>';
+  var sc=$('seqCell'); if(sc) sc.onclick=function(e){ var k=+(e.target.dataset&&e.target.dataset.k); if(!k) return; if(k===seq+1){ seq=k; CC.beep(400+k*60,.1,.1); } else if(seq<6){ seq=0; CC.beep(220,.15,.1); } render(); };
+}
+function lgo(d){ LN=Math.max(0,Math.min(LS.length-1,LN+d)); if(LN===0) seq=0; render(); }
 /* 내 이름 */
 function rName(){
   $('main').innerHTML='<section class="pn"><div class="line mid"><input type="text" id="nameIn" maxlength="12" placeholder="이름" value="'+esc(S.name)+'" autocomplete="off"></div>'+
     '<div class="out" id="out"></div>'+
-    '<div class="line mid noprint" style="margin-top:14px"><label class="chk"><input type="checkbox" id="abbr"'+(S.abbr?' checked':'')+'> 줄여 쓰기(약자)</label><button class="b" onclick="window.print()">🖨 인쇄</button></div></section>'+
+    '<div class="line mid noprint" style="margin-top:14px"><label class="chk"><input type="checkbox" id="abbr"'+(S.abbr?' checked':'')+'> 줄여 쓰기(약자)</label><label class="chk"><input type="checkbox" id="mirC"'+(S.mir?' checked':'')+'> 찍는 쪽 보기</label><button class="b" onclick="window.print()">🖨 인쇄</button></div></section>'+
     '<div class="note noprint" style="text-align:center">검은 점이 볼록 나온 점이에요.</div>';
   $('nameIn').oninput=function(){ S.name=this.value; CC.set('ccBraille',S); show(); };
   $('abbr').onchange=function(){ S.abbr=this.checked; CC.set('ccBraille',S); show(); };
+  $('mirC').onchange=function(){ S.mir=this.checked; CC.set('ccBraille',S); show(); };
   show();
 }
 function show(){ var r=convert(S.name,S.abbr);
-  $('out').innerHTML=r.length?r.map(function(x){ return x.ch===' '?'<span style="width:24px"></span>':'<div class="syl"><b>'+esc(x.ch)+'</b><div class="cs">'+x.cells.map(function(c){ return '<span class="cw">'+cellHtml(c.d)+'<small>'+esc(c.lab||' ')+'</small></span>'; }).join('')+'</div></div>'; }).join(''):'<span class="note">한글 이름을 적어 보세요.</span>'; }
+  if(S.mir&&r.length){ r=r.slice().reverse().map(function(x){ return {ch:x.ch,cells:x.cells.slice().reverse().map(function(c){ return {d:mir(c.d),lab:c.lab}; })}; }); }
+  $('out').innerHTML=r.length?r.map(function(x){ return x.ch===' '?'<span style="width:24px"></span>':'<div class="syl"><b>'+esc(x.ch)+'</b><div class="cs">'+x.cells.map(function(c){ return '<span class="cw">'+cellHtml(c.d)+'<small>'+esc(c.lab||' ')+'</small></span>'; }).join('')+'</div></div>'; }).join(''):'<span class="note">한글 이름을 적어 보세요.</span>';
+  if(S.mir&&r.length) $('out').innerHTML='<div class="mirn">← 오른쪽부터 찍어요. 뒤집으면 바로 읽혀요.</div>'+$('out').innerHTML; }
 /* 점 찍기: 점을 눌러 어떤 글자인지 본다 */
 var REV=null;
 function rev(){ if(REV) return REV; REV={}; function add(d,kind,t){ (REV[d]=REV[d]||[]).push([kind,t]); }
