@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1인 1역 뽑기</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.rl{display:grid;grid-template-columns:64px 1fr auto auto;gap:8px;align-items:center;margin-bottom:8px}
+.rl input{width:100%;min-width:0}.rl .em{text-align:center;font-size:24px;padding:6px 2px}
+.fit{font-family:var(--display);font-size:20px;border-radius:12px;padding:6px 14px;background:var(--surface2)}
+.fit.ok{background:#E4F4EC;color:var(--green)}.fit.no{background:#FFE9E4;color:var(--bad)}
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:8px 0}
+.who{font-family:var(--display);font-size:clamp(40px,8vw,76px);line-height:1.1}
+.reel{width:min(100%,460px);min-height:130px;border-radius:24px;border:5px solid var(--gold);background:#fff;display:flex;align-items:center;justify-content:center;gap:14px;font-family:var(--display);font-size:clamp(30px,6vw,52px);padding:10px 16px;box-shadow:inset 0 0 0 6px #FFF3B8}
+.reel .e{font-size:1.4em}
+.reel.hit{animation:pop .45s cubic-bezier(.2,1.6,.4,1);border-color:var(--accent)}
+@keyframes pop{from{transform:scale(.8)}to{transform:none}}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tk{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:18px;cursor:pointer;color:var(--ink);text-align:left;min-height:58px;width:100%}
+.tk .e{font-size:28px;flex:none}.tk b{font-family:var(--display);font-weight:400;font-size:21px;display:block;line-height:1.15}.tk small{color:var(--muted);font-size:14px;font-weight:700}
+.tk[aria-pressed="true"]{border-color:var(--accent);background:#FFF0EA;box-shadow:0 0 0 4px rgba(210,85,63,.25)}
+.grp{break-inside:avoid;background:var(--surface2);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.grp h3{margin:0;font-size:22px;display:flex;align-items:center;gap:6px}
+.grp .nm{background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px 10px;font-family:var(--display);font-size:21px;cursor:pointer;color:var(--ink);text-align:left}
+.grp .nm[aria-pressed="true"]{border-color:var(--accent);background:#FFF0EA}
+.byrole{columns:4 190px;column-gap:10px}.byrole .grp{margin-bottom:10px}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{font-size:18px;border:0;background:#fff;padding:9px 16px;cursor:pointer;color:var(--ink);min-height:46px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:18px;cursor:pointer}
+.chk input{width:26px;height:26px;accent-color:var(--accent)}
+.old{font-size:16px;margin-top:6px}
+.old summary{cursor:pointer;font-family:var(--display);font-size:19px}
+@media print{.byrole{columns:3}.pn h2{font-size:22px}}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>🎲 1인 1역 뽑기</h1><button class="b sm noprint" onclick="CC.editRoster(function(){render()})">👥 명단</button><a class="home noprint" href="./">← 앱 모음</a></div>
+  <nav class="steps" id="steps" aria-label="순서"></nav>
+  <main id="main"></main>
+</div>
+<script src="cc.js"></script>
+<script>
+var KEY='ccRoles', $=CC.$, esc=CC.esc;
+var DEF=[['🧽','칠판',2],['🥛','우유',2],['🍚','급식',3],['♻️','분리배출',2],['🧹','청소 도구',2],['🪴','화분',1],['🪟','창문',2],['💡','전등',1],['📚','학급 문고',2],['📋','알림장',1],['📦','준비물',2],['🔌','기기 충전',2],['🚪','문단속',1],['🤝','또래 도우미',1]];
+var R=CC.get(KEY,null); if(!R||!R.roles) R={roles:DEF.map(function(x){ return {e:x[0],t:x[1],n:x[2]}; }),cur:null,hist:[],avoid:true,tab:0,by:'role'};
+var spin=null, pickA=null, hit=false;
+function save(){ CC.set(KEY,R); }
+function slots(){ var n=0; R.roles.forEach(function(r){ n+=r.n; }); return n; }
+function tab(i){ if(spin) return; R.tab=i; pickA=null; save(); render(); }
+function render(){
+  $('steps').innerHTML=['① 역할','② 뽑기','③ 역할표'].map(function(t,i){ return '<button aria-selected="'+(i===R.tab)+'" onclick="tab('+i+')">'+t+'</button>'; }).join('');
+  [rRoles,rDraw,rBoard][R.tab]();
+}
+/* ① 역할 */
+function fitHtml(){ var s=slots(), n=CC.roster().length; if(!n) return '<span class="fit no">👥 명단을 먼저 넣어 주세요</span>';
+  return '<span class="fit '+(s===n?'ok':'no')+'">역할 '+s+'자리 · 학생 '+n+'명'+(s===n?' ✔':s<n?' · '+(n-s)+'명은 도우미':' · '+(s-n)+'자리는 비어요')+'</span>'; }
+function rRoles(){
+  $('main').innerHTML='<section class="pn"><div class="line" style="margin-bottom:12px" id="fit">'+fitHtml()+'</div>'+
+    R.roles.map(function(r,i){ return '<div class="rl"><input class="em" type="text" maxlength="4" aria-label="그림" value="'+esc(r.e)+'" oninput="R.roles['+i+'].e=this.value;save()">'+
+      '<input type="text" maxlength="14" aria-label="역할 이름" placeholder="역할" value="'+esc(r.t)+'" oninput="R.roles['+i+'].t=this.value;save()">'+
+      '<span class="num"><button onclick="rn('+i+',-1)" aria-label="줄이기">−</button><b>'+r.n+'</b><button onclick="rn('+i+',1)" aria-label="늘리기">+</button></span>'+
+      '<button class="x" onclick="delRole('+i+')" aria-label="지우기">✕</button></div>'; }).join('')+
+    '<div class="line"><button class="b" onclick="addRole()">＋ 역할 추가</button></div></section>'+
+    '<div class="line mid"><button class="b pri big" onclick="tab(1)">뽑으러 가기 ▶</button></div>';
+}
+function rn(i,d){ R.roles[i].n=Math.max(1,Math.min(10,R.roles[i].n+d)); save(); render(); }
+function addRole(){ if(R.roles.length>=40) return; R.roles.push({e:'⭐',t:'',n:1}); save(); render(); }
+function delRole(i){ R.roles.splice(i,1); save(); render(); }
+/* ② 뽑기 */
+function lastMap(){ return (R.hist[0]&&R.hist[0].map)||{}; }
+function begin(){ var names=CC.roster(); if(!names.length){ CC.editRoster(function(){ render(); }); return; }
+  var pool=[]; R.roles.forEach(function(r){ if((r.t||'').trim()) for(var k=0;k<r.n;k++) pool.push({e:r.e||'⭐',t:r.t.trim()}); });
+  if(!pool.length) { tab(0); return; }
+  pool=pool.slice(0,names.length); while(pool.length<names.length) pool.push({e:'🙌',t:'도우미'});
+  R.cur={date:CC.today(),order:names.slice(),pool:pool,a:[],fixed:false}; save(); }
+function drawFor(name){ var c=R.cur, last=lastMap()[name], idx=c.pool.map(function(_,i){ return i; });
+  if(R.avoid&&last){ var f=idx.filter(function(i){ return c.pool[i].t!==last; }); if(f.length) idx=f; }
+  var p=c.pool.splice(idx[Math.floor(Math.random()*idx.length)],1)[0]; c.a.push({name:name,e:p.e,t:p.t}); return p; }
+function rDraw(){ var c=R.cur, n=CC.roster().length;
+  if(!c||c.fixed||(c.a.length===0&&c.order.length!==n)){
+    $('main').innerHTML='<section class="pn"><div class="stage"><div class="line mid">'+fitHtml()+'</div>'+
+      '<label class="chk"><input type="checkbox" id="avoid"'+(R.avoid?' checked':'')+'> 지난번과 다른 역할로</label>'+
+      '<button class="b pri big" onclick="startDraw()">🎲 뽑기 시작</button>'+(c&&c.fixed?'<button class="b ghost" onclick="tab(2)">지금 역할표 보기</button>':'')+'</div></section>';
+    $('avoid').onchange=function(){ R.avoid=this.checked; save(); }; return; }
+  var done=c.a.length>=c.order.length, lastA=c.a[c.a.length-1];
+  var h='<section class="pn"><div class="stage">';
+  if(!done) h+='<div class="note">'+(c.a.length+1)+' / '+c.order.length+'</div><div class="who" id="who">'+esc(c.order[c.a.length])+'</div><div class="reel" id="reel"><span class="e">❓</span><span>무슨 역할?</span></div>'+
+    '<div class="line mid"><button class="b pri big" id="goBtn" onclick="spinOne()">뽑기!</button><button class="b ghost" id="allBtn" onclick="drawAll()">남은 사람 모두 뽑기</button></div>';
+  else h+='<div class="who">🎉 다 뽑았어요</div><button class="b pri big" onclick="tab(2)">역할표 보기 ▶</button>';
+  h+='</div></section>';
+  if(c.a.length) h+='<section class="pn"><div class="board">'+c.a.map(function(x){ return '<div class="tk" style="cursor:default"><span class="e">'+esc(x.e)+'</span><span><b>'+esc(x.name)+'</b><small>'+esc(x.t)+'</small></span></div>'; }).reverse().join('')+'</div></section>';
+  $('main').innerHTML=h;
+}
+function startDraw(){ begin(); render(); }
+function spinOne(){ var c=R.cur; if(spin||!c||c.a.length>=c.order.length) return;
+  var reel=$('reel'), name=c.order[c.a.length], t0=Date.now(); $('goBtn').disabled=true; $('allBtn').disabled=true; reel.className='reel';
+  spin=setInterval(function(){ var p=c.pool[Math.floor(Math.random()*c.pool.length)]; reel.innerHTML='<span class="e">'+esc(p.e)+'</span><span>'+esc(p.t)+'</span>'; CC.beep(500+Math.random()*300,.05,.06);
+    if(Date.now()-t0>1300){ clearInterval(spin); spin=null; var r=drawFor(name); save();
+      reel.innerHTML='<span class="e">'+esc(r.e)+'</span><span>'+esc(r.t)+'</span>'; reel.className='reel hit'; CC.beep(880,.3);
+      var b=$('goBtn'); b.disabled=false; b.textContent=c.a.length>=c.order.length?'끝 ▶':'다음 친구 ▶'; b.onclick=function(){ render(); }; } },90); }
+function drawAll(){ var c=R.cur; if(spin||!c) return; while(c.a.length<c.order.length) drawFor(c.order[c.a.length]); save(); tab(2); }
+/* ③ 역할표: 두 사람을 차례로 누르면 역할을 바꾼다 */
+function rBoard(){ var c=R.cur;
+  if(!c||!c.a.length){ $('main').innerHTML='<section class="pn"><div class="stage"><div class="note">아직 뽑지 않았어요.</div><button class="b pri big" onclick="tab(1)">뽑으러 가기 ▶</button></div></section>'+histHtml(); return; }
+  var h='<section class="pn"><div class="line noprint" style="margin-bottom:12px"><span class="seg"><button aria-pressed="'+(R.by==='role')+'" onclick="by(\'role\')">역할별</button><button aria-pressed="'+(R.by==='name')+'" onclick="by(\'name\')">이름순</button></span>'+
+    '<span class="note">두 사람을 누르면 역할을 바꿔요.</span></div><h2>우리 반 1인 1역 <small class="note">'+esc(c.date)+'</small></h2>';
+  if(R.by==='role'){ var seen=[], g={}; c.a.forEach(function(x,i){ if(!g[x.t]){ g[x.t]={e:x.e,m:[]}; seen.push(x.t); } g[x.t].m.push(i); });
+    var ord=R.roles.map(function(r){ return (r.t||'').trim(); }).filter(function(t){ return g[t]; }); seen.forEach(function(t){ if(ord.indexOf(t)<0) ord.push(t); });
+    h+='<div class="byrole">'+ord.map(function(t){ return '<div class="grp"><h3><span>'+esc(g[t].e)+'</span>'+esc(t)+'</h3>'+g[t].m.map(function(i){ return '<button class="nm" aria-pressed="'+(pickA===i)+'" onclick="swap('+i+')">'+esc(c.a[i].name)+'</button>'; }).join('')+'</div>'; }).join('')+'</div>'; }
+  else h+='<div class="board">'+c.a.map(function(x,i){ return '<button class="tk" aria-pressed="'+(pickA===i)+'" onclick="swap('+i+')"><span class="e">'+esc(x.e)+'</span><span><b>'+esc(x.name)+'</b><small>'+esc(x.t)+'</small></span></button>'; }).join('')+'</div>';
+  h+='</section><div class="line mid noprint">'+(c.a.length<c.order.length?'<button class="b" onclick="tab(1)">◀ 이어서 뽑기</button>':'')+
+    (c.fixed?'<span class="fit ok">✔ 정했어요</span>':'<button class="b pri" onclick="fix()">✅ 이대로 정하기</button>')+
+    '<button class="b" onclick="window.print()">🖨 인쇄</button><button class="b ghost" onclick="again()">🎲 다시 뽑기</button></div>'+histHtml();
+  $('main').innerHTML=h;
+}
+function by(v){ R.by=v; pickA=null; save(); render(); }
+function swap(i){ var a=R.cur.a; if(pickA==null){ pickA=i; } else if(pickA===i){ pickA=null; } else { var p=a[pickA], q=a[i], e=p.e, t=p.t; p.e=q.e; p.t=q.t; q.e=e; q.t=t; pickA=null; if(R.cur.fixed) syncHist(); save(); } render(); }
+function mapOf(){ var m={}; R.cur.a.forEach(function(x){ m[x.name]=x.t; }); return m; }
+function syncHist(){ if(R.hist[0]&&R.hist[0].id===R.cur.id) R.hist[0].map=mapOf(); }
+function fix(){ var c=R.cur; c.fixed=true; c.id=Date.now(); R.hist.unshift({id:c.id,date:c.date,map:mapOf()}); R.hist=R.hist.slice(0,12); save(); render(); CC.beep(880,.25); }
+function again(){ CC.ask('처음부터 다시 뽑을까요?','다시 뽑기',function(){ if(R.cur&&R.cur.fixed){ R.cur=null; } else { R.cur=null; } R.tab=1; save(); render(); }); }
+function histHtml(){ if(!R.hist.length) return ''; return '<section class="pn noprint"><h2>지난 역할</h2>'+R.hist.map(function(hh,i){ return '<details class="old"><summary>'+esc(hh.date)+'</summary>'+Object.keys(hh.map).map(function(k){ return esc(k)+' '+esc(hh.map[k]); }).join(' · ')+
+  ' <button class="b sm ghost" onclick="delHist('+i+')">지우기</button></details>'; }).join('')+'</section>'; }
+function delHist(i){ CC.ask('이 기록을 지울까요?','지우기',function(){ R.hist.splice(i,1); save(); render(); }); }
+render();
+</script>
+<script src="zoom.js"></script>
+</body></html>
