@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>점자 이름 만들기</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.cell{display:inline-grid;grid-template-columns:repeat(2,var(--d));grid-auto-flow:column;grid-template-rows:repeat(3,var(--d));gap:calc(var(--d)*.35);padding:calc(var(--d)*.45);background:#fff;border:2.5px solid var(--line);border-radius:calc(var(--d)*.5);--d:22px}
+.cell i{width:var(--d);height:var(--d);border-radius:50%;border:2px solid #C9BBA6;background:#F6EFE2}
+.cell i.on{background:#2B2330;border-color:#2B2330;box-shadow:inset -3px -3px 0 rgba(255,255,255,.18)}
+.out{display:flex;flex-wrap:wrap;gap:16px 22px;justify-content:center;margin-top:14px;min-height:150px;align-items:flex-start}
+.syl{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--surface2);border-radius:18px;padding:10px 12px}
+.syl>b{font-family:var(--display);font-weight:400;font-size:34px;line-height:1}
+.syl .cs{display:flex;gap:8px}
+.cw{display:flex;flex-direction:column;align-items:center;gap:3px}
+.cw small{font-size:15px;color:var(--muted);font-weight:800;white-space:nowrap}
+#nameIn{font-size:28px;text-align:center;width:min(100%,360px);font-family:var(--display);font-weight:400}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:18px;cursor:pointer}
+.chk input{width:26px;height:26px;accent-color:var(--accent)}
+.play{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:center}
+.big{--d:64px!important;cursor:pointer}
+.big i{cursor:pointer;display:grid;place-items:center;font-family:var(--display);font-style:normal;font-size:24px;color:#B8A88E}
+.big i.on{color:#fff}
+.means{min-width:220px;display:flex;flex-direction:column;gap:8px}
+.mean{font-family:var(--display);font-size:26px;background:var(--surface2);border-radius:14px;padding:8px 14px}
+.mean small{font-family:var(--body);font-size:15px;color:var(--muted);font-weight:800;margin-right:8px}
+.qz{display:flex;flex-direction:column;align-items:center;gap:16px}
+.ch{display:grid;grid-template-columns:repeat(4,minmax(64px,110px));gap:10px}
+.ch button{font-size:40px;height:84px;border-radius:18px;border:3px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.ch button.o{background:#DDF3E4;border-color:var(--ok)}.ch button.x{background:#FBE1DD;border-color:var(--bad)}
+.qmsg{font-family:var(--display);font-size:24px;min-height:34px}
+@media print{.out{justify-content:flex-start}}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>⠿ 점자 이름 만들기</h1><a class="home noprint" href="./">← 앱 모음</a></div>
+  <nav class="steps" id="steps" aria-label="활동"></nav>
+  <main id="main"></main>
+</div>
+<script src="cc.js"></script>
+<script>
+var $=CC.$, esc=CC.esc;
+/* 한국 점자: 점 번호(왼쪽 위에서 아래로 1 2 3, 오른쪽 위에서 아래로 4 5 6) */
+var CHO={'ㄱ':'4','ㄴ':'14','ㄷ':'24','ㄹ':'5','ㅁ':'15','ㅂ':'45','ㅅ':'6','ㅈ':'46','ㅊ':'56','ㅋ':'124','ㅌ':'125','ㅍ':'145','ㅎ':'245'};
+var JONG={'ㄱ':'1','ㄴ':'25','ㄷ':'35','ㄹ':'2','ㅁ':'26','ㅂ':'12','ㅅ':'3','ㅇ':'2356','ㅈ':'13','ㅊ':'23','ㅋ':'235','ㅌ':'236','ㅍ':'256','ㅎ':'356','ㅆ':'34'};
+var JUNG={'ㅏ':['126'],'ㅑ':['345'],'ㅓ':['234'],'ㅕ':['156'],'ㅗ':['136'],'ㅛ':['346'],'ㅜ':['134'],'ㅠ':['146'],'ㅡ':['246'],'ㅣ':['135'],'ㅐ':['1235'],'ㅔ':['1345'],'ㅚ':['13456'],'ㅘ':['1236'],'ㅝ':['1234'],'ㅢ':['2456'],'ㅖ':['34'],'ㅟ':['134','1235'],'ㅒ':['345','1235'],'ㅙ':['1236','1235'],'ㅞ':['1234','1235']};
+var ABBR={'가':'1246','나':'14','다':'24','마':'15','바':'45','사':'123','자':'46','카':'124','타':'125','파':'145','하':'245'};
+var RIME={'ㅓㄱ':['억','1456'],'ㅓㄴ':['언','23456'],'ㅓㄹ':['얼','2345'],'ㅕㄴ':['연','16'],'ㅕㄹ':['열','1256'],'ㅕㅇ':['영','12456'],'ㅗㄱ':['옥','1346'],'ㅗㄴ':['온','12356'],'ㅗㅇ':['옹','123456'],'ㅜㄴ':['운','1245'],'ㅜㄹ':['울','12346'],'ㅡㄴ':['은','1356'],'ㅡㄹ':['을','2346'],'ㅣㄴ':['인','12345']};
+var L1='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'.split(''), L2='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'.split('');
+var L3=[[],['ㄱ'],['ㄱ','ㄱ'],['ㄱ','ㅅ'],['ㄴ'],['ㄴ','ㅈ'],['ㄴ','ㅎ'],['ㄷ'],['ㄹ'],['ㄹ','ㄱ'],['ㄹ','ㅁ'],['ㄹ','ㅂ'],['ㄹ','ㅅ'],['ㄹ','ㅌ'],['ㄹ','ㅍ'],['ㄹ','ㅎ'],['ㅁ'],['ㅂ'],['ㅂ','ㅅ'],['ㅅ'],['ㅆ'],['ㅇ'],['ㅈ'],['ㅊ'],['ㅋ'],['ㅌ'],['ㅍ'],['ㅎ']];
+var TENSE={'ㄲ':'ㄱ','ㄸ':'ㄷ','ㅃ':'ㅂ','ㅆ':'ㅅ','ㅉ':'ㅈ'};
+function split(ch){ var c=ch.charCodeAt(0)-0xAC00; if(c<0||c>11171) return null; return {cho:L1[Math.floor(c/588)],jung:L2[Math.floor(c%588/28)],jong:L3[c%28]}; }
+/* 글자 하나를 점자 칸들로 바꾼다. abbr 가 참이면 약자를 쓴다. prev, next 는 앞뒤 글자를 나눈 것 */
+function toCells(s,abbr,prev,next){
+  var out=[], base=TENSE[s.cho]||s.cho, tense=!!TENSE[s.cho], jong=s.jong.slice(), syl=null;
+  function put(d,lab){ out.push({d:d,lab:lab}); }
+  if(s.cho==='ㅇ'&&prev&&!prev.jong.length){   /* 모음 뒤의 예, ㅑㅘㅜㅝ 뒤의 애 는 붙임표로 나눈다 */
+    if(s.jung==='ㅖ'||(s.jung==='ㅐ'&&'ㅑㅘㅜㅝ'.indexOf(prev.jung)>=0)) put('36','나눔'); }
+  if(tense) put('6','된소리');
+  if(abbr&&base==='ㄱ'&&s.jung==='ㅓ'&&jong.length===1&&jong[0]==='ㅅ'){ put('456','것'); put('234','것'); return out; }
+  var a=String.fromCharCode(0xAC00+L1.indexOf(base)*588+L2.indexOf(s.jung)*28);
+  var keepA=(a!=='가'&&a!=='사')&&!jong.length&&next&&next.cho==='ㅇ';       /* 뒤에 모음이 오면 ㅏ 를 줄이지 않는다 */
+  if(a==='파'&&jong.length===1&&jong[0]==='ㅆ') keepA=true;                  /* 팠 */
+  if(abbr&&ABBR[a]&&!keepA){ put(ABBR[a],a); }
+  else {
+    if(base!=='ㅇ') put(CHO[base],base);
+    var key=jong.length?s.jung+jong[0]:'', rm=abbr?RIME[key]:null;
+    if(abbr&&!rm&&s.jung==='ㅓ'&&jong[0]==='ㅇ'&&'ㅅㅈㅊ'.indexOf(base)>=0) rm=['엉','12456'];   /* 성 정 청 */
+    if(rm){ put(rm[1],rm[0]); jong.shift(); }
+    else JUNG[s.jung].forEach(function(d,k){ put(d,k?'':s.jung); });
+  }
+  jong.forEach(function(j){ put(JONG[j],j+' 받침'); });
+  return out;
+}
+function convert(text,abbr){ var cs=text.split(''), ps=cs.map(split), res=[];
+  cs.forEach(function(ch,i){ if(ps[i]) res.push({ch:ch,cells:toCells(ps[i],abbr,i>0?ps[i-1]:null,ps[i+1]||null)}); else if(ch===' '&&res.length) res.push({ch:' ',cells:[]}); });
+  return res; }
+function cellHtml(d,cls){ var h='<span class="cell'+(cls?' '+cls:'')+'" role="img" aria-label="점 '+d.split('').join(' ')+'">'; for(var k=1;k<=6;k++) h+='<i class="'+(d.indexOf(k)>=0?'on':'')+'"></i>'; return h+'</span>'; }
+
+var tabNo=0, S=CC.get('ccBraille',{name:'',abbr:true}), dots=[0,0,0,0,0,0], Q=null;
+function tab(i){ tabNo=i; render(); }
+function render(){
+  $('steps').innerHTML=['✍️ 내 이름','👆 점 찍기','❓ 맞히기'].map(function(t,i){ return '<button aria-selected="'+(i===tabNo)+'" onclick="tab('+i+')">'+t+'</button>'; }).join('');
+  [rName,rPlay,rQuiz][tabNo]();
+}
+/* 내 이름 */
+function rName(){
+  $('main').innerHTML='<section class="pn"><div class="line mid"><input type="text" id="nameIn" maxlength="12" placeholder="이름" value="'+esc(S.name)+'" autocomplete="off"></div>'+
+    '<div class="out" id="out"></div>'+
+    '<div class="line mid noprint" style="margin-top:14px"><label class="chk"><input type="checkbox" id="abbr"'+(S.abbr?' checked':'')+'> 줄여 쓰기(약자)</label><button class="b" onclick="window.print()">🖨 인쇄</button></div></section>'+
+    '<div class="note noprint" style="text-align:center">검은 점이 볼록 나온 점이에요.</div>';
+  $('nameIn').oninput=function(){ S.name=this.value; CC.set('ccBraille',S); show(); };
+  $('abbr').onchange=function(){ S.abbr=this.checked; CC.set('ccBraille',S); show(); };
+  show();
+}
+function show(){ var r=convert(S.name,S.abbr);
+  $('out').innerHTML=r.length?r.map(function(x){ return x.ch===' '?'<span style="width:24px"></span>':'<div class="syl"><b>'+esc(x.ch)+'</b><div class="cs">'+x.cells.map(function(c){ return '<span class="cw">'+cellHtml(c.d)+'<small>'+esc(c.lab||' ')+'</small></span>'; }).join('')+'</div></div>'; }).join(''):'<span class="note">한글 이름을 적어 보세요.</span>'; }
+/* 점 찍기: 점을 눌러 어떤 글자인지 본다 */
+var REV=null;
+function rev(){ if(REV) return REV; REV={}; function add(d,kind,t){ (REV[d]=REV[d]||[]).push([kind,t]); }
+  Object.keys(CHO).forEach(function(k){ add(CHO[k],'첫소리',k); }); Object.keys(JUNG).forEach(function(k){ if(JUNG[k].length===1) add(JUNG[k][0],'모음',k); });
+  Object.keys(JONG).forEach(function(k){ add(JONG[k],'받침',k); }); Object.keys(ABBR).forEach(function(k){ if(k==='가'||k==='사') add(ABBR[k],'약자',k); });
+  Object.keys(RIME).forEach(function(k){ add(RIME[k][1],'약자',RIME[k][0]); }); return REV; }
+function rPlay(){ var d=''; dots.forEach(function(v,k){ if(v) d+=(k+1); }); var m=rev()[d]||[];
+  var h='<span class="cell big" id="bigCell">'; for(var k=1;k<=6;k++) h+='<i class="'+(dots[k-1]?'on':'')+'" data-k="'+k+'">'+k+'</i>'; h+='</span>';
+  $('main').innerHTML='<section class="pn"><div class="play">'+h+'<div class="means">'+
+    (d===''?'<div class="note">점을 눌러 보세요.</div>':m.length?m.map(function(x){ return '<div class="mean"><small>'+x[0]+'</small>'+x[1]+'</div>'; }).join(''):'<div class="note">한글 글자에는 없는 모양이에요.</div>')+
+    '<button class="b ghost" onclick="dots=[0,0,0,0,0,0];render()">지우기</button></div></div></section>';
+  $('bigCell').onclick=function(e){ var k=e.target.dataset&&e.target.dataset.k; if(!k) return; dots[k-1]=dots[k-1]?0:1; CC.beep(400+k*60,.08,.1); render(); };
+}
+/* 맞히기 */
+function newQ(){ var pool=Object.keys(CHO).map(function(k){ return [k,CHO[k]]; }).concat(Object.keys(JUNG).filter(function(k){ return JUNG[k].length===1; }).map(function(k){ return [k,JUNG[k][0]]; }));
+  var isV=Math.random()<.5, same=pool.filter(function(x){ return ('ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㅐㅔㅚㅘㅝㅢㅖ'.indexOf(x[0])>=0)===isV; }), pick=CC.shuffle(same).slice(0,4);
+  Q={ans:pick[0],opts:CC.shuffle(pick),done:null,n:Q?Q.n:0,ok:Q?Q.ok:0,isV:isV}; }
+function rQuiz(){ if(!Q) newQ();
+  $('main').innerHTML='<section class="pn"><div class="qz"><div class="note">'+(Q.isV?'모음':'첫소리 자음')+' · 맞힌 수 '+Q.ok+' / '+Q.n+'</div>'+cellHtml(Q.ans[1],'big')+
+    '<div class="ch">'+Q.opts.map(function(o,i){ return '<button class="'+(Q.done!=null?(o===Q.ans?'o':(i===Q.done?'x':'')):'')+'" onclick="ans('+i+')">'+o[0]+'</button>'; }).join('')+'</div>'+
+    '<div class="qmsg">'+(Q.done==null?'':(Q.opts[Q.done]===Q.ans?'⭕ 맞아요!':'❌ '+Q.ans[0]+' 이에요'))+'</div>'+
+    (Q.done!=null?'<button class="b pri big" onclick="newQ();render()">다음 ▶</button>':'')+'</div></section>';
+}
+function ans(i){ if(Q.done!=null) return; Q.done=i; Q.n++; var ok=Q.opts[i]===Q.ans; if(ok) Q.ok++; CC.beep(ok?880:220,.2); render(); }
+render();
+</script>
+<script src="zoom.js"></script>
+</body></html>

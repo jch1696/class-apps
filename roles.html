@@ -6,7 +6,10 @@
 <link rel="stylesheet" href="theme-cc.css">
 <style>
 .rl{display:grid;grid-template-columns:64px 1fr auto auto;gap:8px;align-items:center;margin-bottom:8px}
-.rl input{width:100%;min-width:0}.rl .em{text-align:center;font-size:24px;padding:6px 2px}
+.rl input{width:100%;min-width:0}.rl .em{font-size:28px;height:50px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;padding:0}
+.emg{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.emg button{font-size:28px;height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;padding:0}
+.emg button[aria-pressed="true"]{border-color:var(--accent);background:#FFF0EA}
 .fit{font-family:var(--display);font-size:20px;border-radius:12px;padding:6px 14px;background:var(--surface2)}
 .fit.ok{background:#E4F4EC;color:var(--green)}.fit.no{background:#FFE9E4;color:var(--bad)}
 .stage{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:8px 0}
@@ -56,13 +59,19 @@ function fitHtml(){ var s=slots(), n=CC.roster().length; if(!n) return '<span cl
   return '<span class="fit '+(s===n?'ok':'no')+'">역할 '+s+'자리 · 학생 '+n+'명'+(s===n?' ✔':s<n?' · '+(n-s)+'명은 도우미':' · '+(s-n)+'자리는 비어요')+'</span>'; }
 function rRoles(){
   $('main').innerHTML='<section class="pn"><div class="line" style="margin-bottom:12px" id="fit">'+fitHtml()+'</div>'+
-    R.roles.map(function(r,i){ return '<div class="rl"><input class="em" type="text" maxlength="4" aria-label="그림" value="'+esc(r.e)+'" oninput="R.roles['+i+'].e=this.value;save()">'+
+    R.roles.map(function(r,i){ return '<div class="rl"><button class="em" aria-label="그림 고르기" onclick="pickEm('+i+')">'+esc(r.e||'⭐')+'</button>'+
       '<input type="text" maxlength="14" aria-label="역할 이름" placeholder="역할" value="'+esc(r.t)+'" oninput="R.roles['+i+'].t=this.value;save()">'+
       '<span class="num"><button onclick="rn('+i+',-1)" aria-label="줄이기">−</button><b>'+r.n+'</b><button onclick="rn('+i+',1)" aria-label="늘리기">+</button></span>'+
       '<button class="x" onclick="delRole('+i+')" aria-label="지우기">✕</button></div>'; }).join('')+
     '<div class="line"><button class="b" onclick="addRole()">＋ 역할 추가</button></div></section>'+
     '<div class="line mid"><button class="b pri big" onclick="tab(1)">뽑으러 가기 ▶</button></div>';
 }
+var EMS='🧽 🥛 🍚 🥄 ♻️ 🗑️ 🧹 🧺 🪣 🧼 🧻 🪴 🌱 💧 🪟 💡 🔌 💻 📱 🖥️ 📚 📖 📋 📝 ✏️ 📦 🎒 📮 📢 🔔 ⏰ 📅 🚪 🔑 🪑 👟 ☂️ 🧥 🌡️ 🩹 😷 🎵 🎨 ⚽ 🏀 🎲 📷 🐟 🐹 🤝 🙌 💬 😊 ❤️ ⭐ 🌟 🏅 👑 🚩 🧭'.split(' ');
+function pickEm(i){ var r=R.roles[i], m=CC.modal('<h2>그림 고르기</h2><div class="emg">'+EMS.map(function(e){ return '<button aria-pressed="'+(e===r.e)+'">'+e+'</button>'; }).join('')+'</div>'+
+    '<div class="line"><input type="text" id="emIn" maxlength="4" placeholder="직접 넣기" style="width:130px"><button class="b sm" id="emOk">넣기</button><span style="flex:1"></span><button class="b ghost" id="emNo">닫기</button></div>');
+  function set(e){ if(!e) return; r.e=e; save(); m.close(); render(); }
+  m.querySelector('.emg').onclick=function(ev){ var b=ev.target.closest('button'); if(b) set(b.textContent); };
+  m.querySelector('#emOk').onclick=function(){ set(m.querySelector('#emIn').value.trim()); }; m.querySelector('#emNo').onclick=m.close; }
 function rn(i,d){ R.roles[i].n=Math.max(1,Math.min(10,R.roles[i].n+d)); save(); render(); }
 function addRole(){ if(R.roles.length>=40) return; R.roles.push({e:'⭐',t:'',n:1}); save(); render(); }
 function delRole(i){ R.roles.splice(i,1); save(); render(); }
