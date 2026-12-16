@@ -125,7 +125,8 @@ def build(k):
 </div>
 <script>
 %s</script>
-<script src="zoom.js"></script></body></html>
+<script src="zoom.js"></script><script src="visit.js" async></script>
+</body></html>
 '''%(a['title'],css,XCSS,cur,a['title'],a['sub'],tabs,a['hint'],js)
     open(OUT+k+'.html','w',encoding='utf-8',newline='\n').write(h)
     print('ok',k,len(h))
