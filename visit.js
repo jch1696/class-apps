@@ -6,7 +6,12 @@
     var p=location.pathname.replace(/index\.html$/,'').replace(/\.html$/,''), r='';
     try{ var u=new URL(document.referrer); if(u.hostname!==location.hostname) r=u.origin; }catch(e){}
     var q='p='+encodeURIComponent(p)+'&t='+encodeURIComponent(document.title)+'&s='+encodeURIComponent([screen.width,screen.height,window.devicePixelRatio||1].join(','))+
-      (r?'&r='+encodeURIComponent(r):'')+'&rnd='+Math.random().toString(36).slice(2,9);
-    var i=new Image(); i.referrerPolicy='no-referrer'; i.src='https://jch1696.goatcounter.com/count?'+q;
+      (r?'&r='+encodeURIComponent(r):''), n=0;
+    /* 한 곳에서 1초에 4건까지만 받아 준다. 반 전체가 함께 열어 거절되면 몇 초 뒤 다시 보낸다(세 번까지) */
+    (function send(){
+      var i=new Image(); i.referrerPolicy='no-referrer';
+      i.onerror=function(){ if(n++<3) setTimeout(send,2000+Math.random()*10000); };
+      i.src='https://jch1696.goatcounter.com/count?'+q+'&rnd='+Math.random().toString(36).slice(2,9);
+    })();
   }catch(e){}
 })();
