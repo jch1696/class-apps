@@ -41,7 +41,7 @@ table.ed td button{width:100%;height:40px;border:0;cursor:pointer;font-size:16px
 .sheet{position:relative;overflow:hidden;background:#fff;contain:strict;box-shadow:0 2px 14px rgba(0,0,0,.25);flex:none}
 .sheet *{box-sizing:border-box}
 .art,.win{contain:strict}   /* 인쇄할 때 한 덩어리로 다뤄 쪽 경계에서 어긋나지 않게 */
-.art{position:absolute;transform-origin:0 0;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.art{font-weight:400;font-synthesis:none;position:absolute;transform-origin:0 0;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .win{position:absolute;overflow:hidden;outline:.2mm dashed #999}
 .bx{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;white-space:pre-wrap;word-break:keep-all}
 .art svg{position:absolute;left:0;top:0;width:100%;height:100%}
@@ -87,7 +87,7 @@ var TH={
  camp:T('탐험','mid','#FBF5E6','#A5622B','#fff','#43301C','#EBD3A8 #CFDFB9 #F2C6A4 #BEDAD9 #D9D4E8 #F0DC9A','do','hill','grid','🧭 ⛺ 🗺️ 🔭'),
  navy:T('남색 단정','high','#FFFFFF','#1F3A63','#fff','#16263F','#D5DEEC #DCE8E2 #F3E6CC #F0D9D3 #DFD9EA #E4E6E9','dod','flat','none','📘 🔖'),
  mint:T('민트','high','#F7FCFA','#2B8C7E','#fff','#173A35','#C9E9E1 #DDEBCB #F6E8C4 #F5D6CC #D2DDF0 #E5DAEC','dod','line','none','🌱 ✏️'),
- mono:T('먹색','high','#FFFFFF','#2B2B2B','#fff','#1A1A1A','#E3E3E3 #EFEFEF #D7D7D7 #F5F5F5 #DCDCDC #E9E9E9','blk','line','none',''),
+ mono:T('먹색','high','#FFFFFF','#2B2B2B','#fff','#1A1A1A','#E3E3E3 #EFEFEF #D7D7D7 #F5F5F5 #DCDCDC #E9E9E9','do','line','none',''),
  chal:T('칠판','high','#F4F7F2','#24493B','#FDF9E3','#1C342B','#CFE0D5 #F2E7B6 #F0CFC7 #C8DCE8 #E2D3E6 #DCE6C2','gae','flat','grid','✏️ 📐'),
  kraf:T('크라프트','high','#F3E9D8','#6B4A2E','#fff','#3B2818','#E2CDAA #D3D9BB #EBC5A8 #C5D5D3 #D8CCD9 #EADFA9','dod','line','none','📎 ✂️'),
  hanj:T('한지','high','#FAF5EA','#8C2F2B','#FFF8E8','#33231D','#E8D3C4 #D7DDC4 #EFDFAE #C6D6DB #DACDDB #EBC9BF','bat','flat','none','🪭 🏮'),
