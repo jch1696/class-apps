@@ -36,6 +36,17 @@ html[data-subject="art"] h1,html[data-subject="art"] h2,html[data-subject="art"]
 .prep figure{margin:0;background:var(--sheet);border:2px solid var(--ln);border-radius:18px;padding:10px;text-align:center}
 .prep svg{width:100%;height:auto;display:block}
 .prep figcaption{font-family:var(--display);font-size:22px;margin-top:6px}
+/* 비교 */
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+@media (max-width:640px){.cmp{grid-template-columns:1fr}}
+.cmp h2{margin:0 0 10px;font-size:26px;text-align:center}
+.cw{display:flex;justify-content:center;gap:0}
+.cc{width:min(46%,210px);aspect-ratio:1;border:2px solid var(--mk);background:#fff;margin-left:-2px}
+.cc svg{width:100%;height:100%;display:block}
+.cs{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 4px}
+.cs canvas{max-width:60%;height:auto}
+.pts{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.pts li{font-family:var(--display);font-size:20px;background:#FBE7A8;border:2px solid #D9A514;border-radius:12px;padding:5px 12px}
 /* 획 */
 .pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px}
 .demo{position:relative;width:min(100%,720px);aspect-ratio:5/3;margin:0 auto;background:#fff;border:3px solid var(--mk);border-radius:6px;overflow:hidden}
@@ -82,10 +93,10 @@ svg.gl .nm circle{fill:var(--red)}svg.gl .nm text{fill:#fff;font:700 4.4px sans-
 <script>
 var $=function(id){ return document.getElementById(id); };
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-var KEY='brushApp1', S={tab:0,style:'pan',word:'나무',i:0,guide:true,mode:'ink',size:1,sheet:'바른 마음',cols:3,vert:false,stroke:0};
+var KEY='brushApp2', S={cmp:'나',tab:0,style:'pan',word:'나무',i:0,guide:true,mode:'ink',size:1,sheet:'바른 마음',cols:3,vert:false,stroke:0};
 try{ var sv=JSON.parse(localStorage.getItem(KEY)||'{}'); for(var k in sv) if(k in S && typeof sv[k]===typeof S[k]) S[k]=sv[k]; }catch(e){}
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
-var TABS=['준비','획','따라 쓰기','본보기'];
+var TABS=['준비','비교','획','따라 쓰기','본보기'];
 
 /* ───── 판본체 글자 만들기: 낱자를 획(쓰는 순서대로)으로 적어 두고, 글자 칸에 맞춰 놓는다 ───── */
 var CON={'ㄱ':[[0,0,1,0,1,1]],'ㄴ':[[0,0,0,1,1,1]],'ㄷ':[[0,0,1,0],[0,0,0,1,1,1]],'ㄹ':[[0,0,1,0,1,.5],[0,.5,1,.5],[0,.5,0,1,1,1]],
@@ -135,11 +146,11 @@ function glyph(ch){ var code=ch.charCodeAt(0)-0xAC00;
   return out; }
 /* 한 글자 칸 그림. o.op: 글자 진하기, o.num: 순서 숫자 */
 function cellSVG(ch,o){ o=o||{}; var s='<svg class="gl" viewBox="0 0 100 100" aria-hidden="true"><path class="gr" d="M50 0V100M0 50H100"/>';
-  var g=(S.style==='pan'&&ch)?glyph(ch):null, op=o.op==null?1:o.op;
+  var sty=o.style||S.style, g=(sty==='pan'&&ch)?glyph(ch):null, op=o.op==null?1:o.op;
   if(ch&&ch!==' '){
     if(g){ s+='<g class="gd" opacity="'+op+'">'+g.map(function(d){ return '<path class="st" pathLength="1" d="'+d+'"/>'; }).join('')+'</g>';
       if(o.num) s+='<g class="nm" style="display:none">'+g.map(function(d,i){ var m=/^M([\d.]+) ([\d.]+)/.exec(d); return '<g><circle cx="'+m[1]+'" cy="'+m[2]+'" r="3.3"/><text x="'+m[1]+'" y="'+(+m[2]+1.6)+'">'+(i+1)+'</text></g>'; }).join('')+'</g>';
-    } else s+='<g class="gd" opacity="'+op+'"><text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="'+(S.style==='gung'?88:80)+'" font-family="'+(S.style==='gung'?'UnGungseo,Gungsuh,궁서,GungSeo,serif':'Gowun Batang,serif')+'" font-weight="'+(S.style==='gung'?400:700)+'">'+esc(ch)+'</text></g>';
+    } else s+='<g class="gd" opacity="'+op+'"><text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="'+(sty==='gung'?88:80)+'" font-family="'+(sty==='gung'?'UnGungseo,Gungsuh,궁서,GungSeo,serif':'Gowun Batang,serif')+'" font-weight="'+(sty==='gung'?400:700)+'">'+esc(ch)+'</text></g>';
   }
   return s+'</svg>'; }
 
@@ -214,6 +225,19 @@ function vPrep(){ return '<div class="prep">'+
   '<figure><svg viewBox="0 0 240 180"><defs>'+BR+'</defs><path d="M52 112Q120 100 188 112Q186 160 120 162Q54 160 52 112Z" fill="#E9F3FA" stroke="#1E1A17" stroke-width="3"/><ellipse cx="120" cy="113" rx="68" ry="12" fill="#BFE0F5" stroke="#1E1A17" stroke-width="3"/><g transform="rotate(-24 178 108)"><use href="#br" x="164" y="-32" width="29" height="144"/></g><path d="M196 124q-5 9 0 13q5 -4 0 -13z" fill="#5BA9DC"/><path d="M204 142q-4 8 0 11q4 -3 0 -11z" fill="#5BA9DC"/></svg><figcaption>물은 조금만 묻혀요</figcaption></figure>'+
   '<figure><svg viewBox="0 0 240 180"><defs>'+BR+'</defs><line x1="8" y1="160" x2="232" y2="160" stroke="#8C7B62" stroke-width="4"/><g stroke="#E8B98F" stroke-width="18" stroke-linecap="round" fill="none"><path d="M22 96L84 82"/><path d="M118 150L176 146"/></g><circle cx="92" cy="80" r="13" fill="#E8B98F"/><circle cx="184" cy="140" r="13" fill="#E8B98F"/><use href="#br" x="82" y="42" width="24" height="118"/><g transform="rotate(30 184 160)"><use href="#br" x="172" y="48" width="24" height="112"/></g><path d="M40 112v36M34 140l6 9l6 -9" fill="none" stroke="#2E7D4F" stroke-width="3"/><text x="64" y="34" font-size="20" text-anchor="middle" fill="#2E7D4F" font-weight="800">◯</text><text x="150" y="60" font-size="20" text-anchor="middle" fill="#C0392B" font-weight="800">✕</text></svg><figcaption>팔을 들고 써요</figcaption></figure>'+
   '</div><p class="tip">물로 쓴 글씨는 마르면 사라져요. 몇 번이고 다시 써요.</p>'; }
+/* 비교: 같은 글자와 같은 획을 두 글씨체로 나란히 */
+var CMP={pan:{name:'판본체',from:'옛 책에 새긴 글씨예요. (훈민정음)',pts:['굵기가 같아요','끝이 둥글어요','네모반듯해요']},
+         gung:{name:'궁체',from:'궁궐에서 붓으로 쓰던 글씨예요.',pts:['굵기가 달라져요','끝이 뾰족해요','부드러워요']}};
+function vCmp(){ return '<div class="line mid words">'+['나','한','글','꿈','봄','사랑'].map(function(w){ return '<button class="b" data-c="'+w+'" aria-pressed="'+(S.cmp===w)+'">'+w+'</button>'; }).join('')+'</div>'+
+  '<div class="cmp">'+['pan','gung'].map(function(k){ var c=CMP[k];
+    return '<section class="pn"><h2>'+c.name+'</h2><div class="cw">'+Array.from(S.cmp).map(function(ch){ return '<div class="cc">'+cellSVG(ch,{style:k})+'</div>'; }).join('')+'</div>'+
+      '<div class="cs"><canvas data-k="'+k+'" data-i="0" width="300" height="130"></canvas><canvas data-k="'+k+'" data-i="1" width="130" height="170"></canvas></div>'+
+      '<ul class="pts">'+c.pts.map(function(p){ return '<li>'+p+'</li>'; }).join('')+'</ul><p class="tip">'+c.from+'</p>'+
+      '<div class="line mid" style="margin-top:10px"><button class="b pri" data-go="'+k+'">'+c.name+' 획 배우기 ▶</button></div></section>'; }).join('')+'</div>'; }
+function still(cv){ var k=cv.dataset.k, i=+cv.dataset.i, def=STROKES[k][i], x=cv.getContext('2d'); x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,cv.width,cv.height);
+  if(i) x.setTransform(.5,0,0,.5,-85,-8); else x.setTransform(.6,0,0,.6,-30,-43); x.fillStyle=INK;
+  def.s.forEach(function(kf){ for(var j=1;j<kf.length;j++){ var a=kf[j-1], b=kf[j], n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));
+    for(var q=0;q<=n;q++){ var t=q/n, w=a[2]+(b[2]-a[2])*t; x.beginPath(); if(k==='gung') x.ellipse(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,w/2,w*.3,Math.PI/4,0,7); else x.arc(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,w/2,0,7); x.fill(); } } }); }
 function vStroke(){ var L=STROKES[S.style]; if(S.stroke>=L.length) S.stroke=0; var d=L[S.stroke];
   return '<section class="pn"><div class="pick">'+L.map(function(x,i){ return '<button class="b" data-st="'+i+'" aria-pressed="'+(i===S.stroke)+'">'+x.name+'</button>'; }).join('')+'</div>'+
   '<div class="demo"><canvas id="dm" width="600" height="360"></canvas><canvas id="dp" class="pad" width="600" height="360"></canvas></div>'+
@@ -249,16 +273,19 @@ function playOrder(){ var svg=$('cell').querySelector('svg'), g=svg.querySelecto
 function render(){ demoRun++; pad=null;
   [].forEach.call($('segStyle').children,function(b){ b.setAttribute('aria-pressed',b.dataset.v===S.style); });
   $('steps').innerHTML=TABS.map(function(t,i){ return '<button role="tab" data-t="'+i+'" aria-selected="'+(i===S.tab)+'">'+t+'</button>'; }).join('');
-  $('view').innerHTML=[vPrep,vStroke,vTrace,vSheet][S.tab](); save();
-  if(S.tab===1){ pad=new Pad($('dp'),44); pad.nib=S.style; demo(); }
-  if(S.tab===2){ pad=new Pad($('pad'),[30,46,64][S.size]); pad.nib=S.style; pad.mode=S.mode; }
-  if(S.tab===3) drawSheet(); }
+  $('view').innerHTML=[vPrep,vCmp,vStroke,vTrace,vSheet][S.tab](); save();
+  if(S.tab===1) [].forEach.call($('view').querySelectorAll('.cs canvas'),still);
+  if(S.tab===2){ pad=new Pad($('dp'),44); pad.nib=S.style; demo(); }
+  if(S.tab===3){ pad=new Pad($('pad'),[30,46,64][S.size]); pad.nib=S.style; pad.mode=S.mode; }
+  if(S.tab===4) drawSheet(); }
 function demo(){ var d=STROKES[S.style][S.stroke], cap=$('cap'); if(pad) pad.clear();
   playDemo(d,$('dm'),S.style,function(st){ if(!cap.isConnected) return; [].forEach.call(cap.children,function(li,i){ li.className=i===st?'on':''; }); }); }
 $('segStyle').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; S.style=b.dataset.v; S.stroke=0; render(); };
 $('steps').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; S.tab=+b.dataset.t; render(); };
 $('view').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; var id=b.id, n=chars(S.word).length||1;
   if(b.dataset.st){ S.stroke=+b.dataset.st; render(); }
+  else if(b.dataset.c){ S.cmp=b.dataset.c; render(); }
+  else if(b.dataset.go){ S.style=b.dataset.go; S.stroke=0; S.tab=2; render(); }
   else if(id==='replay') demo();
   else if(id==='dclear'||id==='clear'){ if(pad) pad.clear(); }
   else if(id==='undo'){ if(pad) pad.undo(); }
@@ -276,7 +303,7 @@ $('view').addEventListener('click',function(e){ var b=e.target.closest('button')
 $('view').addEventListener('change',function(e){ if(e.target.id==='word'){ S.word=e.target.value.trim()||'가'; S.i=0; render(); } });
 $('view').addEventListener('input',function(e){ if(e.target.id==='sheetText'){ S.sheet=e.target.value; save(); drawSheet(); } });
 $('view').addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target.id==='word') e.target.blur(); });
-window.addEventListener('resize',function(){ if(S.tab===3) drawSheet(); });
+window.addEventListener('resize',function(){ if(S.tab===4) drawSheet(); });
 if(document.fonts&&document.fonts.load) document.fonts.load('40px UnGungseo','가');
 render();
 </script>
