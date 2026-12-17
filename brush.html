@@ -122,6 +122,8 @@ function place(strokes,b,q){ q=q||1.15; var w=b[2]-b[0], h=b[3]-b[1], out=[];
 function con(j,b,q){ var p=PAIR[j]; if(!p) return place(CON[j],b,q);
   var g=11, w=(b[2]-b[0]-g)/2; return con(p[0],[b[0],b[1],b[0]+w,b[3]],q).concat(con(p[1],[b[2]-w,b[1],b[2],b[3]],q)); }
 function hbox(j,J){ return J ? ('ㅜㅠ'.indexOf(j)>=0?[8,43,92,56]:j==='ㅡ'?[8,40,92,60]:[8,36,92,53]) : ('ㅜㅠ'.indexOf(j)>=0?[6,60,94,94]:j==='ㅡ'?[6,60,94,92]:[6,60,94,88]); }
+/* 받침 칸: 위 세로획과 닿지 않게 띄우고, 첫소리보다 넓지 않게. ㅇ·ㅎ은 둥글어서 조금 더 높게 */
+function jbox(j){ return 'ㅇㅎ'.indexOf(j)>=0?[16,60,88,93]:[20,65,84,92]; }
 function glyph(ch){ var code=ch.charCodeAt(0)-0xAC00;
   if(ch.length!==1||code<0||code>11171){
     if(CON[ch]||PAIR[ch]) return con(ch,[24,24,76,76]);
@@ -132,16 +134,16 @@ function glyph(ch){ var code=ch.charCodeAt(0)-0xAC00;
   var cho=CHO[Math.floor(code/588)], jung=JUNG[Math.floor(code%588/28)], jong=JONG[code%28], J=!!jong, out;
   if(VV[jung]){ var wide='ㅐㅒㅔㅖ'.indexOf(jung)>=0, e='ㅔㅖ'.indexOf(jung)>=0,
       cr=jung==='ㅣ'?60:e?40:wide?42:'ㅓㅕ'.indexOf(jung)>=0?46:50, vl=jung==='ㅣ'?70:e?52:wide?50:58;   /* 첫소리 오른쪽 끝, 모음 왼쪽 끝 */
-    out=con(cho,[wide?8:10,J?8:18,cr,J?48:82]).concat(place(VV[jung],[vl,6,94,J?52:94]));
-    if(J) out=out.concat(con(jong,[16,62,88,92],1.35));
+    out=con(cho,[wide?8:10,J?8:18,cr,J?46:82]).concat(place(VV[jung],[vl,6,94,J?50:94]));
+    if(J) out=out.concat(con(jong,jbox(jong),1.35));
   } else if(HV[jung]){
     out=con(cho, J?(jung==='ㅡ'?[22,8,78,36]:[22,8,78,31]):(jung==='ㅡ'?[18,10,82,52]:'ㅗㅛ'.indexOf(jung)>=0?[20,10,80,56]:[20,8,80,50])).concat(place(HV[jung],hbox(jung,J)));
     if(J) out=out.concat(con(jong,[20,jung==='ㅡ'?64:66,80,92],1.35));
   } else { var m=MIX[jung], h=m[0], v=m[1];
     var hb = J ? (h==='ㅜ'?[6,38,56,54]:h==='ㅡ'?[6,34,62,52]:[6,33,62,50]) : (h==='ㅜ'?[6,60,56,92]:h==='ㅡ'?[6,56,62,84]:[6,52,62,80]);
     var vx = v==='ㅏ'?[66,94]:v==='ㅣ'?[62,94]:v==='ㅐ'?[62,96]:v==='ㅓ'?[60,92]:[60,95];
-    out=con(cho, J?[8,8,54,26]:[8,8,54,44]).concat(place(HV[h],hb)).concat(place(VV[v],[vx[0],6,vx[1],J?52:94]));
-    if(J) out=out.concat(con(jong,[16,62,88,92],1.35));
+    out=con(cho, J?[8,8,54,26]:[8,8,54,44]).concat(place(HV[h],hb)).concat(place(VV[v],[vx[0],6,vx[1],J?50:94]));
+    if(J) out=out.concat(con(jong,jbox(jong),1.35));
   }
   return out; }
 /* 한 글자 칸 그림. o.op: 글자 진하기, o.num: 순서 숫자 */
