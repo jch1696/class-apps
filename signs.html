@@ -87,7 +87,7 @@ function def(o,k,v){ if(o[k]===undefined||o[k]===null) o[k]=v; }
 def(S,'mode','tent'); def(S,'color',CL[0]); def(S,'font','dod'); def(S,'head','');
 def(S,'tent',{}); def(S.tent,'list',''); def(S.tent,'per',1); def(S.tent,'tail','');
 def(S,'sign',{}); def(S.sign,'dir','l'); if(!Array.isArray(S.sign.items)||!S.sign.items.length) S.sign.items=[{t:'',a:'r'}];
-def(S,'spine',{}); def(S.spine,'list',''); def(S.spine,'w',5); def(S.spine,'h',25); def(S.spine,'top',''); def(S.spine,'org','');
+def(S,'spine',{}); def(S.spine,'list',''); def(S.spine,'w',5); def(S.spine,'h',25); def(S.spine,'top',''); def(S.spine,'org',''); def(S.spine,'n',1);
 if(CL.indexOf(S.color)<0) S.color=CL[0]; if(!FN[S.font]) S.font='dod';
 function save(){ CC.set(KEY,S); }
 
@@ -144,6 +144,7 @@ function signs(){
 /* ---------- 등표지 ---------- 세로 A4에 나란히. 제목은 세로쓰기 */
 function spines(){
   var ts=S.spine.list.split('\n').map(function(s){ return s.trim(); }).filter(Boolean).slice(0,60); if(!ts.length) ts=['제목'];
+  var cp=Math.max(1,Math.min(10,parseInt(S.spine.n,10)||1)), all=[]; ts.forEach(function(t){ for(var c=0;c<cp;c++) all.push(t); }); ts=all;
   var w=Math.max(15,Math.min(100,(+S.spine.w||5)*10)), h=Math.max(100,Math.min(285,(+S.spine.h||25)*10)), per=Math.max(1,Math.floor(200/w)), f=ff(), fq=f.replace(/"/g,'&quot;');
   var top=S.spine.top.trim(), og=S.spine.org.trim(), bh=Math.max(12,Math.min(w*.5,24)), hh=top?bh:0, oh=og?bh:0, fh=3, th=h-hh-oh-fh, y0=(297-h)/2, pages=[];
   for(var i=0;i<ts.length;i+=per){ var g=ts.slice(i,i+per), x0=(210-g.length*w)/2;
@@ -195,7 +196,8 @@ function ui(){
       '<div><label class="lb" for="tTail">이름 뒤에 붙일 말</label><input type="text" id="tTail" maxlength="8" placeholder="예: 님, 위원" value="'+esc(S.tent.tail)+'" oninput="S.tent.tail=this.value;later()"></div>'+
       '<div><span class="lb">크기</span>'+seg(S.tent.per,[[1,'크게 (한 장에 1개)'],[2,'작게 (한 장에 2개)']],'setPer')+'</div>';
   } else if(S.mode==='spine'){
-    h='<div><label class="lb" for="pList">한 줄에 한 권 (제목)</label><textarea id="pList" rows="7" placeholder="학급경영록&#10;공문서철&#10;학부모 상담 기록" oninput="S.spine.list=this.value;later()">'+esc(S.spine.list)+'</textarea></div>'+
+    h='<div><label class="lb" for="pList">한 줄에 한 권 (제목)</label><textarea id="pList" rows="7" placeholder="학급경영록&#10;공문서철&#10;학부모 상담 기록" oninput="S.spine.list=this.value;later()">'+esc(S.spine.list)+'</textarea><div class="note">여러 줄을 적으면 한 장에 나란히 나와요.</div></div>'+
+      '<div><label class="lb" for="pN">한 권에 몇 장 (1~10)</label><input type="number" id="pN" min="1" max="10" step="1" style="width:110px" value="'+esc(S.spine.n)+'" oninput="S.spine.n=this.value;later()"></div>'+
       '<div><span class="lb">너비 (철 두께)</span>'+seg(S.spine.w,[[2,'2cm'],[3,'3cm'],[4,'4cm'],[5,'5cm'],[7,'7cm']],'setSpW')+'</div>'+
       '<div><label class="lb" for="pH">길이 cm (10~28)</label><input type="number" id="pH" min="10" max="28" step="0.5" style="width:110px" value="'+esc(S.spine.h)+'" oninput="S.spine.h=this.value;later()"></div>'+
       '<div><label class="lb" for="pTop">위에 넣을 글</label><input type="text" id="pTop" maxlength="14" placeholder="예: 2026학년도" value="'+esc(S.spine.top)+'" oninput="S.spine.top=this.value;later()"></div>'+
