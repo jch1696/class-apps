@@ -78,6 +78,11 @@
     <label class="dz" data-k="pgs"><input type="file" id="fPgs" accept="application/pdf,.pdf,image/*" multiple hidden>📂 PDF나 사진을 끌어다 놓거나 눌러서 고르기<small>넣은 순서대로 이어 붙어요. 더 넣으면 뒤에 붙어요.</small></label>
     <div class="line" id="pgsBar" hidden><span class="sum" id="pgsSum"></span></div>
     <div class="line" id="pgsBtns" hidden><button class="b pri" onclick="pgsSave(false)">💾 PDF로 저장</button><button class="b" id="pgsSelSave" onclick="pgsSave(true)">고른 쪽만 저장</button><button class="b" id="pgsSelDel" onclick="pgsDelSel()">고른 쪽 지우기</button><button class="b ghost" onclick="pgsClear()">모두 지우기</button></div>
+    <div class="line" id="pgsNum" hidden style="gap:14px;align-items:flex-end">
+      <div><span class="lb">쪽 번호 넣기</span><span id="numPos"></span></div>
+      <div id="numMore" class="line" style="gap:14px;align-items:flex-end"><div><span class="lb">모양</span><span id="numFmt"></span></div>
+      <div><label class="lb" for="numStart">시작 번호</label><input type="number" id="numStart" min="1" max="9999" step="1" style="width:100px" oninput="S.numStart=this.value;save()"></div></div>
+    </div>
     <div class="pgs" id="pgsGrid"></div>
     <div class="note" id="pgsTip" hidden>쪽을 끌어서 순서를 바꿔요. 그림을 누르면 골라져요. ◀ ▶ 옮기기 · ↻ 돌리기 · ✕ 빼기</div>
   </div></section>
@@ -96,6 +101,9 @@ if(['img','shr','pgs'].indexOf(S.mode)<0) S.mode='img';
 if([0,2560,1920,1280,800].indexOf(S.imgMax)<0) S.imgMax=1920;
 if(!{h:1,m:1,l:1}[S.imgQ]) S.imgQ='m';
 if(!{h:1,m:1,l:1}[S.shrLv]) S.shrLv='m';
+if(['','c','r'].indexOf(S.numPos)<0) S.numPos='';
+if(!{n:1,d:1,t:1}[S.numFmt]) S.numFmt='n';
+if(!(parseInt(S.numStart,10)>=1)) S.numStart=1;
 function save(){ CC.set(KEY,S); }
 
 /* ---------- 공통 ---------- */
@@ -230,7 +238,7 @@ function pgsPaint(){ var n=pages.length, sel=pages.filter(function(p){ return p.
     '<div class="src" title="'+esc(p.d.name)+'">'+esc(stem(p.d.name))+' · '+(p.i+1)+'쪽</div>'+
     '<div class="ac"><button '+(i?'':'disabled ')+'aria-label="앞으로" onclick="pgsAct('+p.id+',\'l\')">◀</button><button '+(i<n-1?'':'disabled ')+'aria-label="뒤로" onclick="pgsAct('+p.id+',\'r\')">▶</button>'+
     '<button aria-label="돌리기" onclick="pgsAct('+p.id+',\'rot\')">↻</button><button aria-label="빼기" onclick="pgsAct('+p.id+',\'del\')">✕</button></div></div>'; }).join('');
-  $('pgsBar').hidden=$('pgsBtns').hidden=$('pgsTip').hidden=!n;
+  $('pgsBar').hidden=$('pgsBtns').hidden=$('pgsTip').hidden=$('pgsNum').hidden=!n;
   $('pgsSum').textContent='모두 '+n+'쪽'+(sel?' · 고른 쪽 '+sel:'');
   $('pgsSelSave').disabled=$('pgsSelDel').disabled=!sel; }
 function pgsIdx(id){ for(var i=0;i<pages.length;i++) if(pages[i].id===id) return i; return -1; }
@@ -243,10 +251,21 @@ function pgsAct(id,a){ var i=pgsIdx(id); if(i<0) return; var p=pages[i];
   pgsPaint(); }
 function pgsDelSel(){ pages=pages.filter(function(p){ return !p.sel; }); pgsPaint(); }
 function pgsClear(){ pages=[]; pgsPaint(); }
+function setNumPos(v){ S.numPos=v; save(); ui(); }
+function setNumFmt(v){ S.numFmt=v; save(); ui(); }
+/* 쪽 번호. 돌려 놓은 쪽도 보이는 방향의 아래쪽에 오게 자리를 바꿔 계산한다 */
+function stamp(pg,font,text){
+  var b=pg.getCropBox?pg.getCropBox():pg.getMediaBox(), R=((pg.getRotation().angle%360)+360)%360, w=b.width, h=b.height, vw=R%180?h:w, sz=10, tw=font.widthOfTextAtSize(text,sz);
+  var vx=S.numPos==='r'?vw-36-tw:(vw-tw)/2, vy=22;
+  function at(vx,vy){ return R===90?{x:b.x+w-vy,y:b.y+vx}:R===180?{x:b.x+w-vx,y:b.y+h-vy}:R===270?{x:b.x+vy,y:b.y+h-vx}:{x:b.x+vx,y:b.y+vy}; }
+  var q=at(vx-5,vy-4), t=at(vx,vy);   /* 사진 위에서도 보이게 흰 바탕을 깐다 */
+  pg.drawRectangle({x:q.x,y:q.y,width:tw+10,height:sz+6,color:PDFLib.rgb(1,1,1),opacity:.85,rotate:PDFLib.degrees(R)});
+  pg.drawText(text,{x:t.x,y:t.y,size:sz,font:font,color:PDFLib.rgb(.15,.15,.15),rotate:PDFLib.degrees(R)}); }
 async function pgsSave(only){ var list=only?pages.filter(function(p){ return p.sel; }):pages; if(!list.length) return;
-  try{ var out=await PDFLib.PDFDocument.create();
+  try{ var out=await PDFLib.PDFDocument.create(), font=S.numPos?await out.embedFont(PDFLib.StandardFonts.Helvetica):null, st=Math.max(1,parseInt(S.numStart,10)||1);
     for(var i=0;i<list.length;i++){ var p=list[i]; if(!p.d.lib) p.d.lib=await PDFLib.PDFDocument.load(p.d.bytes);
-      var cp=(await out.copyPages(p.d.lib,[p.i]))[0]; if(p.rot) cp.setRotation(PDFLib.degrees((cp.getRotation().angle+p.rot)%360)); out.addPage(cp); }
+      var cp=(await out.copyPages(p.d.lib,[p.i]))[0]; if(p.rot) cp.setRotation(PDFLib.degrees((cp.getRotation().angle+p.rot)%360)); out.addPage(cp);
+      if(font){ var no=st+i; stamp(cp,font,S.numFmt==='d'?'- '+no+' -':S.numFmt==='t'?no+' / '+(st+list.length-1):String(no)); } }
     var names=[]; list.forEach(function(p){ if(names.indexOf(p.d.name)<0) names.push(p.d.name); });
     dl(new Blob([await out.save()],{type:'application/pdf'}),stem(names[0])+(only?'_고른 쪽':names.length>1?'_합침':'_정리')+'.pdf'); }
   catch(e){ say('저장하지 못했어요.\n암호가 걸린 PDF가 들어 있으면 뺀 뒤에 다시 해 주세요.'); } }
@@ -276,6 +295,9 @@ function ui(){
   ['img','shr','pgs'].forEach(function(k){ $('p-'+k).hidden=S.mode!==k; });
   $('imgMax').innerHTML=seg(S.imgMax,[[0,'원래 크기'],[2560,'크게'],[1920,'보통'],[1280,'작게'],[800,'아주 작게']],'setImgMax');
   $('imgQ').innerHTML=seg(S.imgQ,[['h','좋게'],['m','보통'],['l','낮게']],'setImgQ');
+  $('numPos').innerHTML=seg(S.numPos,[['','넣지 않기'],['c','아래 가운데'],['r','아래 오른쪽']],'setNumPos');
+  $('numFmt').innerHTML=seg(S.numFmt,[['n','3'],['d','- 3 -'],['t','3 / 10']],'setNumFmt');
+  $('numMore').hidden=!S.numPos; if(document.activeElement!==$('numStart')) $('numStart').value=S.numStart;
   $('shrLv').innerHTML=seg(S.shrLv,Object.keys(LV).map(function(k){ return [k,LV[k][2]]; }),'setShrLv'); }
 ui();
 </script>
