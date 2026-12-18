@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>땅따먹기</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.wrap{max-width:760px}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{font-size:18px;border:0;background:#fff;padding:8px 14px;cursor:pointer;color:var(--ink);min-height:46px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.lb{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.msg{font-family:var(--display);font-size:clamp(22px,4.4vw,30px);text-align:center;min-height:1.5em}
+.msg.p1{color:#C2372D}.msg.p2{color:#2F6FDB}
+.sco{display:flex;justify-content:center;align-items:center;gap:14px;font-family:var(--display);font-size:24px}
+.sco .c1{color:#C2372D}.sco .c2{color:#2F6FDB}
+.sco span{padding:2px 14px;border-radius:12px;border:3px solid transparent}
+.sco .now.c1{border-color:#C2372D;background:#FFF1EE}.sco .now.c2{border-color:#2F6FDB;background:#EEF4FF}
+#bd{display:block;width:100%;max-width:560px;margin:0 auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#bd .hit{fill:transparent;cursor:pointer}
+#bd .hit:hover+.ln.free{stroke:#B9A78C;stroke-dasharray:none}
+#bd.wait .hit{cursor:default;pointer-events:none}
+.ln{stroke-width:9;stroke-linecap:round;pointer-events:none}
+.ln.free{stroke:#E6D8C2;stroke-dasharray:2 12}
+.ln.o1{stroke:#D2553F}.ln.o2{stroke:#2F6FDB}
+.ln.last{stroke-width:12}
+.rule{font-size:17px;display:flex;flex-direction:column;gap:6px}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>🟥 땅따먹기</h1><a class="home" href="./">← 앱 모음</a></div>
+  <section class="pn"><div class="line" style="gap:14px;align-items:flex-end">
+    <div><span class="lb">누구와</span><span id="oMode"></span></div>
+    <div id="lvBox"><span class="lb">컴퓨터 실력</span><span id="oLv"></span></div>
+    <div><span class="lb">판 크기</span><span id="oN"></span></div>
+  </div></section>
+  <section class="pn" style="display:flex;flex-direction:column;gap:12px">
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="sco" id="sco"></div>
+    <svg id="bd" role="img" aria-label="땅따먹기 판"></svg>
+    <div class="line mid"><button class="b pri" onclick="start()">🔄 새 판</button><button class="b ghost" onclick="rule()">❓ 하는 법</button></div>
+  </section>
+</div>
+<script src="cc.js"></script>
+<script>
+var $=CC.$, KEY='ccDots';
+var S=CC.get(KEY,null)||{}; if(S.mode!=='duo') S.mode='solo'; if([3,4,5].indexOf(S.n)<0) S.n=4; if(!{e:1,m:1,h:1}[S.lv]) S.lv='m';
+function save(){ CC.set(KEY,S); }
+/* H[r][c]: 가로 선(r 0~n, c 0~n-1), V[r][c]: 세로 선(r 0~n-1, c 0~n), own[r][c]: 네모 주인 */
+var N, H, V, own, turn, sc, busy, last, over;
+function grid(R,Cn){ var a=[]; for(var r=0;r<R;r++){ a.push([]); for(var c=0;c<Cn;c++) a[r].push(0); } return a; }
+function start(){ N=S.n; H=grid(N+1,N); V=grid(N,N+1); own=grid(N,N); turn=1; sc={1:0,2:0}; busy=false; last=null; over=false; paint(); }
+function setMode(v){ S.mode=v; save(); start(); }
+function setLv(v){ S.lv=v; save(); start(); }
+function setN(v){ S.n=+v; save(); start(); }
+function sides(r,c){ return (H[r][c]?1:0)+(H[r+1][c]?1:0)+(V[r][c]?1:0)+(V[r][c+1]?1:0); }
+function boxesOf(t,r,c){ var o=[]; if(t==='h'){ if(r>0) o.push([r-1,c]); if(r<N) o.push([r,c]); } else { if(c>0) o.push([r,c-1]); if(c<N) o.push([r,c]); } return o; }
+function isSet(t,r,c){ return (t==='h'?H:V)[r][c]; }
+function setLn(t,r,c,v){ (t==='h'?H:V)[r][c]=v; }
+/* 선을 긋는다. 네모를 완성하면 한 번 더 */
+function draw(t,r,c){ if(isSet(t,r,c)) return -1; setLn(t,r,c,turn); last=[t,r,c]; var got=0;
+  boxesOf(t,r,c).forEach(function(b){ if(!own[b[0]][b[1]]&&sides(b[0],b[1])===4){ own[b[0]][b[1]]=turn; sc[turn]++; got++; } });
+  if(sc[1]+sc[2]===N*N) over=true; else if(!got) turn=3-turn; return got; }
+function ln(t,r,c){ if(over||busy||(S.mode==='solo'&&turn===2)) return; var g=draw(t,r,c); if(g<0) return; CC.beep(g?760:440,g?.15:.05,.12); paint(); aiGo(); }
+function aiGo(){ if(over||S.mode!=='solo'||turn!==2) return; busy=true; paint();
+  setTimeout(function(){ var m=think(); var g=draw(m[0],m[1],m[2]); CC.beep(g?620:380,g?.15:.05,.1); busy=false; paint(); aiGo(); },520); }
+
+/* ---------- 컴퓨터 ---------- */
+function freeLines(){ var o=[], r, c; for(r=0;r<=N;r++) for(c=0;c<N;c++) if(!H[r][c]) o.push(['h',r,c]); for(r=0;r<N;r++) for(c=0;c<=N;c++) if(!V[r][c]) o.push(['v',r,c]); return o; }
+function gain(m){ var k=0; boxesOf(m[0],m[1],m[2]).forEach(function(b){ if(sides(b[0],b[1])===3) k++; }); return k; }      /* 이 선으로 완성되는 네모 수 */
+function gives(m){ var k=0; boxesOf(m[0],m[1],m[2]).forEach(function(b){ if(sides(b[0],b[1])===2) k++; }); return k; }     /* 이 선 때문에 세 변이 되는 네모 수 */
+/* 이 선을 그으면 상대가 줄줄이 가져갈 네모 수 */
+function damage(m){ var done=[m], k=0, more=true; setLn(m[0],m[1],m[2],9);
+  while(more){ more=false; var L=freeLines(); for(var i=0;i<L.length;i++){ var g=gain(L[i]); if(g){ setLn(L[i][0],L[i][1],L[i][2],9); done.push(L[i]); k+=g; more=true; break; } } }
+  done.forEach(function(d){ setLn(d[0],d[1],d[2],0); }); return k; }
+function think(){ var L=freeLines(), any=function(a){ return a[Math.floor(Math.random()*a.length)]; };
+  var take=L.filter(gain);
+  if(S.lv==='e'){ if(take.length&&Math.random()<.5) return any(take); return any(L); }
+  if(take.length){ take.sort(function(a,b){ return gain(b)-gain(a); }); return take[0]; }
+  var safe=L.filter(function(m){ return !gives(m); }); if(safe.length) return any(safe);
+  if(S.lv==='m') return any(L);
+  var best=[], bv=1e9; L.forEach(function(m){ var d=damage(m); if(d<bv){ bv=d; best=[m]; } else if(d===bv) best.push(m); }); return any(best); }
+
+/* ---------- 그리기 ---------- */
+function paint(){
+  $('oMode').innerHTML=seg(S.mode,[['solo','🙂 혼자'],['duo','👫 둘이서']],'setMode');
+  $('oLv').innerHTML=seg(S.lv,[['e','쉬움'],['m','보통'],['h','어려움']],'setLv'); $('lvBox').hidden=S.mode!=='solo';
+  $('oN').innerHTML=seg(S.n,[[3,'작게'],[4,'보통'],[5,'크게']],'setN');
+  var solo=S.mode==='solo', nm={1:solo?'나':'1번',2:solo?'컴퓨터':'2번'}, m, mc='';
+  if(over){ if(sc[1]===sc[2]) m='🤝 비겼어요'; else { var w=sc[1]>sc[2]?1:2; m='🎉 '+nm[w]+(solo&&w===1?'가':solo?'가':'이')+' 이겼어요!'; mc='p'+w; } }
+  else { m=solo?(turn===1?'내 차례: 선을 하나 그어요':'컴퓨터가 생각 중…'):nm[turn]+' 차례'; mc='p'+turn; }
+  $('msg').textContent=m; $('msg').className='msg '+mc;
+  $('sco').innerHTML='<span class="c1'+(!over&&turn===1?' now':'')+'">'+nm[1]+' '+sc[1]+'</span>:<span class="c2'+(!over&&turn===2?' now':'')+'">'+sc[2]+' '+nm[2]+'</span>';
+  var C=80, M=30, W=N*C+M*2, h='', r, c, x, y;
+  for(r=0;r<N;r++) for(c=0;c<N;c++) if(own[r][c]) h+='<rect x="'+(M+c*C+6)+'" y="'+(M+r*C+6)+'" width="'+(C-12)+'" height="'+(C-12)+'" rx="8" fill="'+(own[r][c]===1?'#D2553F':'#2F6FDB')+'" opacity=".32"/>';
+  function one(t,r,c){ x=M+c*C; y=M+r*C; var v=isSet(t,r,c), hz=t==='h', isLast=last&&last[0]===t&&last[1]===r&&last[2]===c;
+    return (v?'':'<rect class="hit" '+(hz?'x="'+(x+10)+'" y="'+(y-18)+'" width="'+(C-20)+'" height="36"':'x="'+(x-18)+'" y="'+(y+10)+'" width="36" height="'+(C-20)+'"')+' onclick="ln(\''+t+'\','+r+','+c+')"><title>선 긋기</title></rect>')+
+      '<path class="ln '+(v?'o'+v:'free')+(isLast?' last':'')+'" d="M'+x+' '+y+(hz?'h':'v')+C+'"/>'; }
+  for(r=0;r<=N;r++) for(c=0;c<N;c++) h+=one('h',r,c);
+  for(r=0;r<N;r++) for(c=0;c<=N;c++) h+=one('v',r,c);
+  for(r=0;r<=N;r++) for(c=0;c<=N;c++) h+='<circle cx="'+(M+c*C)+'" cy="'+(M+r*C)+'" r="8" fill="#2B2330" pointer-events="none"/>';
+  var bd=$('bd'); bd.setAttribute('viewBox','0 0 '+W+' '+W); bd.setAttribute('class',over||busy||(solo&&turn===2)?'wait':''); bd.innerHTML=h; }
+function seg(cur,list,fn){ return '<span class="seg">'+list.map(function(o){ return '<button aria-pressed="'+(String(o[0])===String(cur))+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</span>'; }
+function rule(){ var m=CC.modal('<h2>❓ 하는 법</h2><div class="rule"><div>번갈아 점과 점 사이에 선을 하나씩 그어요.</div><div>네모의 <b>네 번째 변</b>을 그은 사람이 그 땅을 가져요.</div><div>땅을 가져가면 <b>한 번 더</b> 그어요.</div><div>땅을 더 많이 가진 사람이 이겨요.</div></div><div class="line end"><button class="b pri" id="ruleOk">알겠어요</button></div>'); m.querySelector('#ruleOk').onclick=m.close; }
+start();
+</script>
+<script src="zoom.js"></script>
+<script src="visit.js" async></script>
+</body></html>
