@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>배 찾기</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.wrap{max-width:980px}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{font-size:18px;border:0;background:#fff;padding:8px 14px;cursor:pointer;color:var(--ink);min-height:46px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.lb{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.msg{font-family:var(--display);font-size:clamp(20px,4vw,28px);text-align:center;min-height:1.5em}
+.msg.p0{color:#C2372D}.msg.p1{color:#2F6FDB}
+.seas{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.seas.one{grid-template-columns:minmax(0,520px);justify-content:center}
+@media (max-width:760px){.seas{grid-template-columns:1fr}}
+.sea{min-width:0;display:flex;flex-direction:column;gap:6px}
+.sea h3{margin:0;font-size:19px;text-align:center}
+.sea.aim h3{color:var(--accent)}
+.gd{display:grid;gap:2px;user-select:none;-webkit-user-select:none;width:100%;max-width:520px;margin:0 auto}
+.gd .hx{display:flex;align-items:center;justify-content:center;font-size:clamp(12px,2.4vw,16px);color:var(--muted);font-family:var(--display)}
+.cx{aspect-ratio:1;border:0;border-radius:5px;background:#BFE1F5;padding:0;display:flex;align-items:center;justify-content:center;font-size:clamp(13px,2.8vw,22px);line-height:1;min-width:0;color:#fff;cursor:default}
+.aim .cx.open{cursor:pointer;touch-action:manipulation}
+.aim .cx.open:hover{background:#9DD0EE}
+.cx.ship{background:#77828F}
+.cx.miss{background:#E4F1F9;color:#7FA6BF}
+.cx.hit{background:#F0603F}
+.cx.sunk{background:#8E2417}
+.cx.last{outline:3px solid #F2B632;outline-offset:-1px}
+.fleet{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:18px}
+.fleet span{display:inline-flex;gap:2px}
+.fleet i{width:13px;height:13px;border-radius:3px;background:#77828F;display:block}
+.fleet .dn i{background:#8E2417;opacity:.35}
+.cover{display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 0;text-align:center}
+.cover .big{font-size:64px;line-height:1}
+.rule{font-size:17px;display:flex;flex-direction:column;gap:6px}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>🚢 배 찾기</h1><a class="home" href="./">← 앱 모음</a></div>
+  <section class="pn"><div class="line" style="gap:14px;align-items:flex-end">
+    <div><span class="lb">누구와</span><span id="oMode"></span></div>
+    <div id="lvBox"><span class="lb">컴퓨터 실력</span><span id="oLv"></span></div>
+    <div><span class="lb">바다 크기</span><span id="oN"></span></div>
+    <button class="b" onclick="start()">🔄 새 판</button>
+    <button class="b ghost" onclick="rule()">❓ 하는 법</button>
+  </div></section>
+  <section class="pn" style="display:flex;flex-direction:column;gap:12px">
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="cover" id="cover" hidden></div>
+    <div class="seas" id="seas"></div>
+    <div class="line mid" id="acts"></div>
+  </section>
+</div>
+<script src="cc.js"></script>
+<script>
+var $=CC.$, KEY='ccShips';
+var S=CC.get(KEY,null)||{}; if(S.mode!=='duo') S.mode='solo'; if(S.n!==10) S.n=8; if(!{e:1,m:1,h:1}[S.lv]) S.lv='m';
+function save(){ CC.set(KEY,S); }
+var FLEET={8:[4,3,3,2,2],10:[5,4,3,3,2]}, COL='ABCDEFGHIJ', PN=['1번','2번'];
+/* phase: place(배 놓기) · pass(넘기기 화면) · play · end.  P[p] = 그 사람의 바다 */
+var G;
+function blank(n,v){ var a=[]; for(var r=0;r<n;r++){ a.push([]); for(var c=0;c<n;c++) a[r].push(v); } return a; }
+/* 배를 서로 붙지 않게 아무 데나 놓는다 */
+function randomFleet(n){ for(;;){ var map=blank(n,-1), ships=[], ok=true;
+    FLEET[n].forEach(function(len,idx){ if(!ok) return; for(var t=0;t<200;t++){ var hz=Math.random()<.5, r=Math.floor(Math.random()*(hz?n:n-len+1)), c=Math.floor(Math.random()*(hz?n-len+1:n)), cells=[], free=true;
+        for(var k=0;k<len&&free;k++){ var rr=r+(hz?0:k), cc=c+(hz?k:0); cells.push([rr,cc]);
+          for(var a=-1;a<=1;a++) for(var b=-1;b<=1;b++){ var x=rr+a, y=cc+b; if(x>=0&&y>=0&&x<n&&y<n&&map[x][y]>=0) free=false; } }
+        if(free){ cells.forEach(function(q){ map[q[0]][q[1]]=idx; }); ships.push({cells:cells,hits:0}); return; } }
+      ok=false; });
+    if(ok) return {map:map,ships:ships,shot:blank(n,0),last:null}; } }
+function start(){ var n=S.n; G={n:n,mode:S.mode,P:[randomFleet(n),randomFleet(n)],phase:'place',cur:0,win:-1,note:'',busy:false,wait:false,cover:null,ai:{}}; paint(); }
+function setMode(v){ S.mode=v; save(); start(); }
+function setLv(v){ S.lv=v; save(); start(); }
+function setN(v){ S.n=+v; save(); start(); }
+function reroll(){ G.P[G.cur]=randomFleet(G.n); paint(); }
+function ready(){ if(G.mode==='solo'){ G.phase='play'; G.cur=0; G.note='상대 바다에서 한 칸을 눌러요'; }
+  else if(G.cur===0){ G.cover={to:1,next:function(){ G.cur=1; G.phase='place'; }}; G.phase='pass'; }
+  else { G.cover={to:0,start:true,next:function(){ G.cur=0; G.phase='play'; G.note=''; }}; G.phase='pass'; }
+  paint(); }
+function name(r,c){ return COL[c]+(r+1); }
+/* t의 바다 (r,c)에 쏜다 → 'miss' | 'hit' | 'sunk' */
+function fire(t,r,c){ var P=G.P[t]; if(P.shot[r][c]) return null; P.last=[r,c]; var k=P.map[r][c];
+  if(k<0){ P.shot[r][c]=1; return {res:'miss'}; }
+  P.shot[r][c]=2; var sh=P.ships[k]; sh.hits++; if(sh.hits<sh.cells.length) return {res:'hit'};
+  sh.cells.forEach(function(q){ P.shot[q[0]][q[1]]=3; }); return {res:'sunk',len:sh.cells.length}; }
+function allSunk(t){ return G.P[t].ships.every(function(s){ return s.hits>=s.cells.length; }); }
+function word(x){ return x.res==='miss'?'빗나갔어요':x.res==='hit'?'💥 맞았어요!':'🌊 '+x.len+'칸짜리 배가 가라앉았어요!'; }
+function tap(r,c){ if(G.phase!=='play'||G.busy||G.wait) return; var me=G.cur, t=1-me, x=fire(t,r,c); if(!x) return;
+  CC.beep(x.res==='miss'?260:x.res==='hit'?620:880,x.res==='sunk'?.25:.08,.14);
+  var who=G.mode==='solo'?'나':PN[me]; G.note=who+' → '+name(r,c)+': '+word(x);
+  if(allSunk(t)){ G.phase='end'; G.win=me; paint(); return; }
+  if(G.mode==='duo'){ G.wait=true; paint(); return; }
+  G.busy=true; paint();
+  setTimeout(function(){ var m=aiPick(), y=fire(0,m[0],m[1]); aiLearn(m,y); G.busy=false;
+    CC.beep(y.res==='miss'?220:520,.08,.12); G.note+='\n컴퓨터 → '+name(m[0],m[1])+': '+word(y);
+    if(allSunk(0)){ G.phase='end'; G.win=1; } paint(); },750); }
+function handOver(){ var to=1-G.cur; G.wait=false; G.cover={to:to,next:function(){ G.cur=to; G.phase='play'; G.note=''; }}; G.phase='pass'; paint(); }
+function uncover(){ var c=G.cover; G.cover=null; c.next(); paint(); }
+
+/* ---------- 컴퓨터 ---------- 내 바다(P[0])에서 보이는 것만 쓴다: shot(0 모름 1 빗나감 2 맞음 3 가라앉음) */
+function aiLearn(){ }
+function aiUnknown(){ var n=G.n, sh=G.P[0].shot, out=[]; for(var r=0;r<n;r++) for(var c=0;c<n;c++) if(!sh[r][c]) out.push([r,c]); return out; }
+function aiNear(){ var n=G.n, sh=G.P[0].shot, out=[], line=[];
+  for(var r=0;r<n;r++) for(var c=0;c<n;c++){ if(sh[r][c]!==2) continue;
+    [[0,1],[1,0],[0,-1],[-1,0]].forEach(function(d){ var x=r+d[0], y=c+d[1]; if(x<0||y<0||x>=n||y>=n||sh[x][y]) return; out.push([x,y]);
+      var bx=r-d[0], by=c-d[1]; if(bx>=0&&by>=0&&bx<n&&by<n&&sh[bx][by]===2) line.push([x,y]); }); }
+  return line.length?line:out; }
+function aiDensity(){ var n=G.n, sh=G.P[0].shot, w=blank(n,0), left=[];
+  G.P[0].ships.forEach(function(s){ if(s.hits<s.cells.length) left.push(s.cells.length); });
+  left.forEach(function(len){ for(var hz=0;hz<2;hz++) for(var r=0;r<(hz?n:n-len+1);r++) for(var c=0;c<(hz?n-len+1:n);c++){ var ok=true, hits=0, k;
+      for(k=0;k<len;k++){ var v=sh[r+(hz?0:k)][c+(hz?k:0)]; if(v===1||v===3){ ok=false; break; } if(v===2) hits++; }
+      if(!ok) continue; var add=hits?Math.pow(30,hits):1;
+      for(k=0;k<len;k++){ var rr=r+(hz?0:k), cc=c+(hz?k:0); if(!sh[rr][cc]) w[rr][cc]+=add; } } });
+  var best=[], bv=-1; aiUnknown().forEach(function(q){ var v=w[q[0]][q[1]]; if(v>bv){ bv=v; best=[q]; } else if(v===bv) best.push(q); });
+  return best; }
+function aiPick(){ var any=function(a){ return a[Math.floor(Math.random()*a.length)]; }, un=aiUnknown(), near=aiNear();
+  if(S.lv==='h') return any(aiDensity());
+  if(S.lv==='m'){ if(near.length) return any(near); var par=un.filter(function(q){ return (q[0]+q[1])%2===0; }); return any(par.length?par:un); }
+  if(near.length&&Math.random()<.5) return any(near); return any(un); }
+
+/* ---------- 그리기 ---------- */
+function board(p,opt){ var n=G.n, P=G.P[p], h='<div class="gd" style="grid-template-columns:1.1em repeat('+n+',1fr)"><span></span>';
+  for(var c=0;c<n;c++) h+='<span class="hx">'+COL[c]+'</span>';
+  for(var r=0;r<n;r++){ h+='<span class="hx">'+(r+1)+'</span>';
+    for(c=0;c<n;c++){ var v=P.shot[r][c], cls='cx', t='';
+      if(v===1){ cls+=' miss'; t='●'; } else if(v===2){ cls+=' hit'; t='✕'; } else if(v===3){ cls+=' sunk'; t='✕'; }
+      else if(opt.show&&P.map[r][c]>=0) cls+=' ship';
+      if(!v&&opt.aim) cls+=' open';
+      if(P.last&&P.last[0]===r&&P.last[1]===c) cls+=' last';
+      h+='<button class="'+cls+'" '+(opt.aim&&!v?'onclick="tap('+r+','+c+')" ':'tabindex="-1" ')+'aria-label="'+name(r,c)+(v===1?' 빗나감':v>=2?' 맞음':'')+'">'+t+'</button>'; } }
+  return h+'</div>'; }
+function fleet(p){ return '<div class="fleet">'+G.P[p].ships.map(function(s){ var x=''; for(var i=0;i<s.cells.length;i++) x+='<i></i>'; return '<span class="'+(s.hits>=s.cells.length?'dn':'')+'">'+x+'</span>'; }).join('')+'</div>'; }
+function sea(p,title,opt){ return '<div class="sea'+(opt.aim?' aim':'')+'"><h3>'+title+'</h3>'+board(p,opt)+fleet(p)+'</div>'; }
+function paint(){
+  $('oMode').innerHTML=seg(S.mode,[['solo','🙂 혼자'],['duo','👫 둘이서']],'setMode');
+  $('oLv').innerHTML=seg(S.lv,[['e','쉬움'],['m','보통'],['h','어려움']],'setLv'); $('lvBox').hidden=S.mode!=='solo';
+  $('oN').innerHTML=seg(S.n,[[8,'작게'],[10,'크게']],'setN');
+  var ph=G.phase, duo=G.mode==='duo', me=G.cur, m='', mc='', seas='', acts='', one=false;
+  $('cover').hidden=ph!=='pass'; $('seas').hidden=ph==='pass';
+  if(ph==='pass'){ var to=G.cover.to; $('cover').innerHTML='<div class="big">🙈</div><div class="msg p'+to+'">'+PN[to]+'에게 넘겨 주세요</div><button class="b pri big" onclick="uncover()">넘겨받았어요</button>'; }
+  else if(ph==='place'){ m=(duo?PN[me]+': ':'')+'내 배 자리를 정해요'; mc=duo?'p'+me:''; one=true;
+    seas=sea(me,'내 바다',{show:true}); acts='<button class="b" onclick="reroll()">🎲 다시 놓기</button><button class="b pri" onclick="ready()">정했어요</button>'; }
+  else if(ph==='play'){ var can=!G.busy&&!G.wait; m=G.note||(duo?PN[me]+' 차례: 상대 바다에서 한 칸을 눌러요':''); mc=duo?'p'+me:'';
+    seas=sea(1-me,can?'🎯 상대 바다 (여기를 눌러요)':'상대 바다',{aim:can})+sea(me,'내 바다',{show:true});
+    if(G.wait) acts='<button class="b pri" onclick="handOver()">'+PN[1-me]+'에게 넘기기</button>'; }
+  else { m=(G.note?G.note.split('\n').pop()+'\n':'')+(duo?'🎉 '+PN[G.win]+' 승리!':G.win===0?'🎉 내가 이겼어요!':'컴퓨터가 이겼어요'); mc=duo?'p'+G.win:'';
+    seas=sea(duo?1:1,duo?PN[1]+'의 바다':'상대 바다',{show:true})+sea(0,duo?PN[0]+'의 바다':'내 바다',{show:true}); acts='<button class="b pri" onclick="start()">🔄 한 판 더</button>'; }
+  $('msg').textContent=m; $('msg').style.whiteSpace='pre-line'; $('msg').className='msg '+mc;
+  $('seas').className='seas'+(one?' one':''); $('seas').innerHTML=seas; $('acts').innerHTML=acts; }
+function seg(cur,list,fn){ return '<span class="seg">'+list.map(function(o){ return '<button aria-pressed="'+(String(o[0])===String(cur))+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</span>'; }
+function rule(){ var m=CC.modal('<h2>❓ 하는 법</h2><div class="rule"><div>서로의 바다에 배가 숨어 있어요.</div><div>번갈아 한 칸씩 눌러 쏴요. <b>C4</b>처럼 가로는 글자, 세로는 숫자로 불러요.</div><div>● 빗나감 · ✕ 맞음 · 배의 모든 칸을 맞히면 가라앉아요.</div><div>배끼리는 서로 붙어 있지 않아요.</div><div>상대의 배를 먼저 다 가라앉히면 이겨요.</div></div><div class="line end"><button class="b pri" id="ruleOk">알겠어요</button></div>'); m.querySelector('#ruleOk').onclick=m.close; }
+start();
+</script>
+<script src="zoom.js"></script>
+<script src="visit.js" async></script>
+</body></html>

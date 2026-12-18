@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스도쿠</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.wrap{max-width:760px}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{font-size:18px;border:0;background:#fff;padding:8px 14px;cursor:pointer;color:var(--ink);min-height:46px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.lb{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.msg{font-family:var(--display);font-size:clamp(20px,4vw,28px);text-align:center;min-height:1.5em}
+.info{display:flex;justify-content:center;gap:18px;font-size:17px;color:var(--muted)}
+#grid{display:grid;width:100%;max-width:540px;margin:0 auto;border:3px solid #2B2330;border-radius:8px;overflow:hidden;background:#2B2330;gap:1px;user-select:none;-webkit-user-select:none}
+.cl{font-size:inherit;aspect-ratio:1;border:0;background:#fff;color:#1F56B0;font-family:var(--display);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;min-width:0;line-height:1}
+.cl.fix{color:#2B2330;background:#F3EEE6;cursor:default}
+.cl.peer{background:#EAF2FF}.cl.fix.peer{background:#E3E6EE}
+.cl.same{background:#CFE0FF}
+.cl.sel{background:#FFE08A!important}
+.cl.bad{color:#D0271B}
+.cl.hintd{color:#2E7D4F}
+.cl.br{margin-right:2px}.cl.bb{margin-bottom:2px}
+.nt{display:grid;width:100%;height:100%;font-size:.4em;color:#6B5F6E;font-family:var(--body);font-weight:700;align-items:center;justify-items:center;padding:2px}
+.pad{display:grid;gap:8px;max-width:540px;margin:0 auto;width:100%}
+.pad button{font-size:26px;min-height:58px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation;padding:0;position:relative}
+.pad button small{position:absolute;right:6px;bottom:3px;font-size:12px;color:var(--muted);font-family:var(--body)}
+.pad button:disabled{opacity:.3;cursor:default}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.tools .b[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.rule{font-size:17px;display:flex;flex-direction:column;gap:6px}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>🔢 스도쿠</h1><a class="home" href="./">← 앱 모음</a></div>
+  <section class="pn"><div class="line" style="gap:14px;align-items:flex-end">
+    <div><span class="lb">칸 수</span><span id="oN"></span></div>
+    <div><span class="lb">어려운 정도</span><span id="oLv"></span></div>
+    <button class="b" onclick="fresh()">🔄 새 문제</button>
+    <button class="b ghost" onclick="rule()">❓ 하는 법</button>
+  </div></section>
+  <section class="pn" style="display:flex;flex-direction:column;gap:12px">
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="info"><span id="tm"></span><span id="left"></span></div>
+    <div id="grid"></div>
+    <div class="pad" id="pad"></div>
+    <div class="tools"><button class="b" id="tNote" onclick="tog('note')">✏️ 메모</button><button class="b" onclick="erase()">⌫ 지우기</button><button class="b" onclick="hint()">💡 한 칸 알려 줘</button><button class="b" id="tChk" onclick="tog('chk')">틀린 칸 표시</button></div>
+  </section>
+</div>
+<script src="cc.js"></script>
+<script>
+var $=CC.$, KEY='ccSudoku';
+var S=CC.get(KEY,null)||{}; if([4,6,9].indexOf(S.n)<0) S.n=4; if(!{e:1,m:1,h:1}[S.lv]) S.lv='e'; if(S.chk===undefined) S.chk=true;
+var CLUE={4:{e:10,m:8,h:6},6:{e:22,m:18,h:14},9:{e:44,m:36,h:30}};
+var G=null, sel=-1, note=false, tick=null;
+function save(){ S.g=G; CC.set(KEY,S); }
+function dims(n){ return n===4?[2,2]:n===6?[2,3]:[3,3]; }   /* 상자의 세로 칸, 가로 칸 */
+function boxOf(n,r,c){ var d=dims(n); return Math.floor(r/d[0])*d[0]*10+Math.floor(c/d[1]); }
+function can(g,n,i,v){ var r=Math.floor(i/n), c=i%n, d=dims(n), r0=Math.floor(r/d[0])*d[0], c0=Math.floor(c/d[1])*d[1], k;
+  for(k=0;k<n;k++){ if(g[r*n+k]===v||g[k*n+c]===v) return false; }
+  for(var a=0;a<d[0];a++) for(var b=0;b<d[1];b++) if(g[(r0+a)*n+c0+b]===v) return false;
+  return true; }
+/* 가장 후보가 적은 빈 칸부터 채워 가며 답의 수를 센다(limit까지만) */
+function solve(g,n,limit,rand){ var cnt=0, out=null;
+  (function go(){ var best=-1, bc=null, i, v;
+    for(i=0;i<n*n;i++){ if(g[i]) continue; var cs=[]; for(v=1;v<=n;v++) if(can(g,n,i,v)) cs.push(v); if(!cs.length) return; if(best<0||cs.length<bc.length){ best=i; bc=cs; if(cs.length===1) break; } }
+    if(best<0){ cnt++; if(!out) out=g.slice(); return; }
+    if(rand) bc=CC.shuffle(bc);
+    for(i=0;i<bc.length&&cnt<limit;i++){ g[best]=bc[i]; go(); } g[best]=0; })();
+  return {cnt:cnt,sol:out}; }
+function make(n,lv){ var g=[], i; for(i=0;i<n*n;i++) g.push(0);
+  var sol=solve(g,n,1,true).sol, puz=sol.slice(), order=CC.shuffle(sol.map(function(_,k){ return k; })), left=n*n, want=CLUE[n][lv];
+  for(i=0;i<order.length&&left>want;i++){ var k=order[i], v=puz[k]; puz[k]=0; if(solve(puz.slice(),n,2,false).cnt===1) left--; else puz[k]=v; }
+  return {n:n,lv:lv,puz:puz,sol:sol,val:puz.slice(),nt:puz.map(function(){ return 0; }),hd:puz.map(function(){ return 0; }),sec:0,hints:0,done:false}; }
+function fresh(){ G=make(S.n,S.lv); sel=-1; save(); paint(); }
+function setN(v){ S.n=+v; fresh(); }
+function setLv(v){ S.lv=v; fresh(); }
+function tog(k){ if(k==='note') note=!note; else { S.chk=!S.chk; save(); } paint(); }
+function pick(i){ sel=i; paint(); }
+function put(v){ if(G.done||sel<0||G.puz[sel]) return;
+  if(note){ if(!G.val[sel]) G.nt[sel]^=1<<v; }
+  else { G.val[sel]=G.val[sel]===v?0:v; G.hd[sel]=0; if(G.val[sel]){ G.nt[sel]=0; clearNotes(sel,v); CC.beep(G.val[sel]===G.sol[sel]||!S.chk?520:220,.05,.1); } }
+  finish(); save(); paint(); }
+function clearNotes(i,v){ var n=G.n, r=Math.floor(i/n), c=i%n, bx=boxOf(n,r,c); for(var k=0;k<n*n;k++){ var rr=Math.floor(k/n), cc=k%n; if(rr===r||cc===c||boxOf(n,rr,cc)===bx) G.nt[k]&=~(1<<v); } }
+function erase(){ if(G.done||sel<0||G.puz[sel]) return; G.val[sel]=0; G.nt[sel]=0; G.hd[sel]=0; save(); paint(); }
+function hint(){ if(G.done) return; var i=sel>=0&&!G.puz[sel]&&G.val[sel]!==G.sol[sel]?sel:-1;
+  if(i<0){ var em=[]; for(var k=0;k<G.val.length;k++) if(G.val[k]!==G.sol[k]) em.push(k); if(!em.length) return; i=em[Math.floor(Math.random()*em.length)]; }
+  G.val[i]=G.sol[i]; G.nt[i]=0; G.hd[i]=1; G.hints++; clearNotes(i,G.sol[i]); sel=i; finish(); save(); paint(); }
+function finish(){ if(G.done) return; for(var i=0;i<G.val.length;i++) if(G.val[i]!==G.sol[i]) return; G.done=true; CC.beep(880,.3,.2); }
+function mmss(s){ return Math.floor(s/60)+':'+('0'+s%60).slice(-2); }
+function paint(){
+  $('oN').innerHTML=seg(S.n,[[4,'4칸'],[6,'6칸'],[9,'9칸']],'setN');
+  $('oLv').innerHTML=seg(S.lv,[['e','쉬움'],['m','보통'],['h','어려움']],'setLv');
+  var n=G.n, d=dims(n), h='', sr=sel<0?-1:Math.floor(sel/n), sc=sel<0?-1:sel%n, sb=sel<0?-1:boxOf(n,sr,sc), sv=sel<0?0:G.val[sel], left=0, cnt=[];
+  for(var v=0;v<=n;v++) cnt.push(0);
+  for(var i=0;i<n*n;i++){ var r=Math.floor(i/n), c=i%n, val=G.val[i], cls='cl'; if(val) cnt[val]++; if(val!==G.sol[i]) left++;
+    if(G.puz[i]) cls+=' fix'; else if(G.hd[i]) cls+=' hintd'; else if(val&&S.chk&&val!==G.sol[i]) cls+=' bad';
+    if(i===sel) cls+=' sel'; else if(sv&&val===sv) cls+=' same'; else if(sel>=0&&(r===sr||c===sc||boxOf(n,r,c)===sb)) cls+=' peer';
+    if((c+1)%d[1]===0&&c<n-1) cls+=' br'; if((r+1)%d[0]===0&&r<n-1) cls+=' bb';
+    var inner=val?val:'';
+    if(!val&&G.nt[i]){ inner='<span class="nt" style="grid-template-columns:repeat('+d[1]+',1fr)">'; for(var k=1;k<=n;k++) inner+='<span>'+(G.nt[i]>>k&1?k:'')+'</span>'; inner+='</span>'; }
+    h+='<button class="'+cls+'" aria-label="'+(r+1)+'째 줄 '+(c+1)+'째 칸'+(val?' '+val:' 빈칸')+'" onclick="pick('+i+')">'+inner+'</button>'; }
+  var g=$('grid'); g.style.gridTemplateColumns='repeat('+n+',1fr)'; g.style.fontSize=(n===4?'clamp(30px,9vw,52px)':n===6?'clamp(22px,6.4vw,38px)':'clamp(16px,4.6vw,28px)'); g.innerHTML=h;
+  var pd=''; for(var x=1;x<=n;x++) pd+='<button '+(cnt[x]>=n&&!note?'disabled ':'')+'onclick="put('+x+')">'+x+'<small>'+(n-cnt[x])+'</small></button>';
+  $('pad').style.gridTemplateColumns='repeat('+(n===9?9:n)+',1fr)'; $('pad').innerHTML=pd;
+  $('tNote').setAttribute('aria-pressed',note); $('tChk').setAttribute('aria-pressed',!!S.chk);
+  $('msg').textContent=G.done?'🎉 다 풀었어요!'+(G.hints?' (도움 '+G.hints+'번)':''):note?'✏️ 메모하는 중: 작은 숫자로 적혀요':sel<0?'빈칸을 누르고 숫자를 골라요':'';
+  $('left').textContent=G.done?'':'남은 칸 '+left; $('tm').textContent='⏱ '+mmss(G.sec); }
+function seg(cur,list,fn){ return '<span class="seg">'+list.map(function(o){ return '<button aria-pressed="'+(String(o[0])===String(cur))+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</span>'; }
+function rule(){ var m=CC.modal('<h2>❓ 하는 법</h2><div class="rule"><div>빈칸에 숫자를 채워요.</div><div><b>가로줄</b>, <b>세로줄</b>, <b>굵은 선 상자</b> 안에 같은 숫자가 두 번 나오면 안 돼요.</div><div>✏️ 메모를 켜면 후보 숫자를 작게 적어 둘 수 있어요.</div></div><div class="line end"><button class="b pri" id="ruleOk">알겠어요</button></div>'); m.querySelector('#ruleOk').onclick=m.close; }
+document.addEventListener('keydown',function(e){ if(document.querySelector('.mo')) return; var n=G.n;
+  if(/^[1-9]$/.test(e.key)&&+e.key<=n) put(+e.key);
+  else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0') erase();
+  else if(sel>=0&&/^Arrow/.test(e.key)){ var r=Math.floor(sel/n), c=sel%n; if(e.key==='ArrowUp') r=Math.max(0,r-1); if(e.key==='ArrowDown') r=Math.min(n-1,r+1); if(e.key==='ArrowLeft') c=Math.max(0,c-1); if(e.key==='ArrowRight') c=Math.min(n-1,c+1); e.preventDefault(); pick(r*n+c); } });
+/* 하던 문제가 있으면 이어서 */
+(function(){ var g=S.g; if(g&&g.n===S.n&&g.lv===S.lv&&Array.isArray(g.val)&&g.val.length===g.n*g.n&&Array.isArray(g.sol)&&Array.isArray(g.puz)&&Array.isArray(g.nt)){ G=g; if(!Array.isArray(G.hd)) G.hd=G.puz.map(function(){ return 0; }); paint(); } else fresh(); })();
+window.addEventListener('pagehide',function(){ if(G) save(); });
+document.addEventListener('visibilitychange',function(){ if(document.hidden&&G) save(); });
+tick=setInterval(function(){ if(G&&!G.done&&!document.hidden){ G.sec++; $('tm').textContent='⏱ '+mmss(G.sec); if(G.sec%10===0) save(); } },1000);
+</script>
+<script src="zoom.js"></script>
+<script src="visit.js" async></script>
+</body></html>
