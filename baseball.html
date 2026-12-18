@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숫자야구</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.wrap{max-width:760px}
+.pn h2{font-size:21px}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{font-size:18px;border:0;background:#fff;padding:8px 14px;cursor:pointer;color:var(--ink);min-height:46px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.lb{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.msg{font-family:var(--display);font-size:clamp(22px,4.4vw,30px);text-align:center;min-height:1.5em}
+.msg.p0{color:#C2372D}.msg.p1{color:#2F6FDB}
+.slots{display:flex;justify-content:center;gap:10px}
+.slots span{width:62px;height:72px;border:3px solid var(--line);border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:42px}
+.slots span.on{border-color:var(--accent)}
+.pad{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:440px;margin:0 auto;width:100%}
+.pad button{font-size:28px;min-height:60px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation;padding:0}
+.pad button:disabled{opacity:.25;cursor:default}
+.pad .go{grid-column:span 3;background:var(--accent);border-color:var(--accent);color:#fff;font-size:24px}
+.pad .bk{grid-column:span 2;font-size:22px}
+.cols{display:grid;grid-template-columns:1fr;gap:12px}
+.cols.two{grid-template-columns:1fr 1fr}
+.hs{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px;min-width:0}
+.hs h3{margin:0 0 6px;font-size:18px;text-align:center}
+.hs.p0 h3{color:#C2372D}.hs.p1 h3{color:#2F6FDB}
+.hs.now{border-color:var(--accent);box-shadow:0 0 0 3px rgba(210,85,63,.25)}
+.hr{display:flex;align-items:center;gap:8px;padding:5px 4px;border-top:1px dashed var(--line);font-size:17px;flex-wrap:wrap}
+.hr:first-of-type{border-top:0}
+.hr .i{color:var(--muted);width:1.6em;text-align:right;flex:none}
+.hr .g{font-family:var(--display);font-size:24px;letter-spacing:.12em}
+.hr .r{margin-left:auto;display:flex;gap:5px}
+.hr b{border-radius:9px;padding:2px 8px;font-weight:700;white-space:nowrap}
+.hr b.rs{background:#FDE3DF;color:#B02A1F}.hr b.rb{background:#DCEBFF;color:#1F56B0}.hr b.ro{background:#EEE;color:#666}.hr b.rw{background:#F2B632;color:#3a2a00}
+.empty{color:var(--muted);text-align:center;font-size:16px;padding:8px}
+.cover{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0;text-align:center}
+.cover .big{font-size:64px;line-height:1}
+.rule{font-size:17px;display:flex;flex-direction:column;gap:6px}
+.rule b.rs{color:#B02A1F}.rule b.rb{color:#1F56B0}
+[hidden]{display:none!important}
+@media (max-width:480px){.slots span{width:52px;height:62px;font-size:34px}.hr .g{font-size:20px}.hr{font-size:15px}.cols.two{gap:6px}}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>⚾ 숫자야구</h1><a class="home" href="./">← 앱 모음</a></div>
+  <section class="pn"><div class="line" style="gap:14px;align-items:flex-end">
+    <div><span class="lb">누구와</span><span id="oMode"></span></div>
+    <div><span class="lb">숫자 몇 개</span><span id="oN"></span></div>
+    <button class="b" onclick="start()">🔄 새로 하기</button>
+    <button class="b ghost" onclick="rule()">❓ 하는 법</button>
+  </div></section>
+  <section class="pn" style="gap:14px;display:flex;flex-direction:column">
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div id="play">
+      <div class="slots" id="slots"></div>
+      <div class="pad" id="pad" style="margin-top:14px"></div>
+    </div>
+    <div class="cover" id="cover" hidden></div>
+    <div class="cols" id="hist"></div>
+  </section>
+</div>
+<script src="cc.js"></script>
+<script>
+var $=CC.$, esc=CC.esc, KEY='ccBaseball';
+var S=CC.get(KEY,null)||{}; if(S.mode!=='duo') S.mode='solo'; if(S.n!==4) S.n=3; if(!S.best) S.best={};
+function save(){ CC.set(KEY,S); }
+var PN=['1번','2번'];
+/* phase: set0·pass0·set1·pass1(둘이서 숫자 숨기기), play, end */
+var G;
+function rnd(n){ return CC.shuffle([0,1,2,3,4,5,6,7,8,9]).slice(0,n).join(''); }
+function judge(sec,g){ var s=0, b=0; for(var i=0;i<g.length;i++){ if(g[i]===sec[i]) s++; else if(sec.indexOf(g[i])>=0) b++; } return {s:s,b:b}; }
+function start(){ G={n:S.n,mode:S.mode,sec:['',''],hist:[[],[]],turn:0,cur:'',phase:S.mode==='duo'?'set0':'play',win:null};
+  if(G.mode==='solo') G.sec[0]=rnd(G.n);
+  paint(); }
+function setMode(v){ S.mode=v; save(); start(); }
+function setN(v){ S.n=+v; save(); start(); }
+function key(d){ if(G.cur.length<G.n&&G.cur.indexOf(d)<0){ G.cur+=d; paint(); } }
+function back(){ G.cur=G.cur.slice(0,-1); paint(); }
+function ok(){ if(G.cur.length!==G.n) return; var g=G.cur; G.cur='';
+  if(G.phase==='set0'){ G.sec[0]=g; G.phase='pass0'; }
+  else if(G.phase==='set1'){ G.sec[1]=g; G.phase='pass1'; }
+  else if(G.phase==='play'){
+    if(G.mode==='solo'){ var r=judge(G.sec[0],g); G.hist[0].push({g:g,s:r.s,b:r.b});
+      if(r.s===G.n){ G.phase='end'; G.win=0; var k=G.hist[0].length, old=S.best[G.n]; G.newBest=!old||k<old; if(G.newBest){ S.best[G.n]=k; save(); } CC.beep(880,.25,.2); } else CC.beep(r.s||r.b?520:260,.08,.12); }
+    else { var t=G.turn, r2=judge(G.sec[1-t],g); G.hist[t].push({g:g,s:r2.s,b:r2.b}); CC.beep(r2.s===G.n?880:r2.s||r2.b?520:260,.1,.14);
+      if(t===1){ var a=G.hist[0][G.hist[0].length-1].s===G.n, b=r2.s===G.n; if(a||b){ G.phase='end'; G.win=a&&b?-1:a?0:1; } }
+      G.turn=1-t; } }
+  paint(); }
+function next(){ if(G.phase==='pass0') G.phase='set1'; else if(G.phase==='pass1'){ G.phase='play'; G.turn=0; } paint(); }
+function resHtml(h,n){ if(h.s===n) return '<b class="rw">홈런!</b>'; if(!h.s&&!h.b) return '<b class="ro">아웃</b>';
+  return (h.s?'<b class="rs">'+h.s+' 스트라이크</b>':'')+(h.b?'<b class="rb">'+h.b+' 볼</b>':''); }
+function histHtml(p){ var h=G.hist[p]; return h.length?h.map(function(x,i){ return '<div class="hr"><span class="i">'+(i+1)+'</span><span class="g">'+esc(x.g)+'</span><span class="r">'+resHtml(x,G.n)+'</span></div>'; }).reverse().join(''):'<div class="empty">아직 없어요</div>'; }
+function paint(){
+  $('oMode').innerHTML=seg(S.mode,[['solo','🙂 혼자'],['duo','👫 둘이서']],'setMode');
+  $('oN').innerHTML=seg(S.n,[[3,'3개'],[4,'4개']],'setN');
+  var ph=G.phase, duo=G.mode==='duo', hide=ph==='set0'||ph==='set1', m='', mc='';
+  if(ph==='set0'||ph==='set1'){ var p=ph==='set0'?0:1; m=PN[p]+': 숨길 숫자 '+G.n+'개를 정해요'; mc='p'+p; }
+  else if(ph==='play'){ if(duo){ m=PN[G.turn]+' 차례: '+PN[1-G.turn]+'의 숫자를 맞혀요'; mc='p'+G.turn; } else m='숨은 숫자 '+G.n+'개를 맞혀요'; }
+  else if(ph==='end'){ if(duo) m=G.win<0?'🤝 비겼어요! 둘 다 홈런':'🎉 '+PN[G.win]+' 승리!'; else m='🎉 홈런! '+G.hist[0].length+'번 만에 맞혔어요'+(G.newBest?' (새 기록)':''); if(duo&&G.win>=0) mc='p'+G.win; }
+  $('msg').textContent=m; $('msg').className='msg '+mc;
+  var cov=ph==='pass0'||ph==='pass1'; $('cover').hidden=!cov; $('play').hidden=cov||ph==='end';
+  if(cov){ var to=ph==='pass0'?1:0; $('cover').innerHTML='<div class="big">🙈</div><div class="msg p'+to+'">'+(ph==='pass0'?PN[1]+'에게 넘겨 주세요':'이제 시작! '+PN[0]+'부터 해요')+'</div><button class="b pri big" onclick="next()">'+(ph==='pass0'?'넘겨받았어요':'시작')+'</button>'; }
+  var sl=''; for(var i=0;i<G.n;i++){ var c=G.cur[i]; sl+='<span class="'+(i===G.cur.length?'on':'')+'">'+(c===undefined?'':hide?'●':c)+'</span>'; } $('slots').innerHTML=sl;
+  var pd=''; for(var d=0;d<10;d++) pd+='<button '+((!hide&&G.cur.indexOf(String(d))>=0)||G.cur.length>=G.n?'disabled ':'')+'onclick="key(\''+d+'\')">'+d+'</button>';
+  pd+='<button class="bk" '+(G.cur?'':'disabled ')+'onclick="back()" aria-label="지우기">⌫ 지우기</button><button class="go" '+(G.cur.length===G.n?'':'disabled ')+'onclick="ok()">'+(hide?'정했어요':'던지기')+'</button>'; $('pad').innerHTML=pd;
+  var hs=$('hist'); hs.className='cols'+(duo?' two':''); hs.hidden=ph!=='play'&&ph!=='end';
+  if(duo) hs.innerHTML=[0,1].map(function(p){ return '<div class="hs p'+p+(ph==='play'&&G.turn===p?' now':'')+'"><h3>'+PN[p]+(ph==='end'?' (숨긴 숫자 '+esc(G.sec[p])+')':'')+'</h3>'+histHtml(p)+'</div>'; }).join('');
+  else hs.innerHTML='<div class="hs"><h3>던진 숫자'+(S.best[G.n]?' · 내 기록 '+S.best[G.n]+'번':'')+'</h3>'+histHtml(0)+'</div>'; }
+function seg(cur,list,fn){ return '<span class="seg">'+list.map(function(o){ return '<button aria-pressed="'+(String(o[0])===String(cur))+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</span>'; }
+function rule(){ var m=CC.modal('<h2>❓ 하는 법</h2><div class="rule"><div>서로 다른 숫자를 맞히는 놀이예요.</div><div><b class="rs">스트라이크</b>: 숫자도 자리도 맞아요.</div><div><b class="rb">볼</b>: 숫자는 있는데 자리가 달라요.</div><div><b>아웃</b>: 맞는 숫자가 하나도 없어요.</div><div>예) 숨은 숫자 <b>4 7 2</b>, 던진 숫자 <b>4 2 9</b> → 1 스트라이크 1 볼</div></div><div class="line end"><button class="b pri" id="ruleOk">알겠어요</button></div>'); m.querySelector('#ruleOk').onclick=m.close; }
+document.addEventListener('keydown',function(e){ if(document.querySelector('.mo')||$('play').hidden) return; if(/^[0-9]$/.test(e.key)) key(e.key); else if(e.key==='Backspace') back(); else if(e.key==='Enter') ok(); });
+start();
+</script>
+<script src="zoom.js"></script>
+<script src="visit.js" async></script>
+</body></html>

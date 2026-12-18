@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오목</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.wrap{max-width:760px}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{font-size:18px;border:0;background:#fff;padding:8px 14px;cursor:pointer;color:var(--ink);min-height:46px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.lb{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.msg{font-family:var(--display);font-size:clamp(22px,4.4vw,30px);text-align:center;min-height:1.5em;display:flex;align-items:center;justify-content:center;gap:10px}
+.dot{width:30px;height:30px;border-radius:50%;display:inline-block;border:2px solid #222;flex:none}
+.dot.dk{background:#222}.dot.wh{background:#fff}
+.sc{display:flex;justify-content:center;gap:18px;font-size:18px;color:var(--muted)}
+.sc span{display:inline-flex;align-items:center;gap:6px}
+.sc .dot{width:18px;height:18px}
+#bd{display:block;width:100%;max-width:600px;margin:0 auto;touch-action:manipulation;cursor:pointer;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.22);user-select:none;-webkit-user-select:none}
+#bd.wait{cursor:default}
+.rule{font-size:17px;display:flex;flex-direction:column;gap:6px}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>⚫ 오목</h1><a class="home" href="./">← 앱 모음</a></div>
+  <section class="pn"><div class="line" style="gap:14px;align-items:flex-end">
+    <div><span class="lb">누구와</span><span id="oMode"></span></div>
+    <div id="lvBox"><span class="lb">컴퓨터 실력</span><span id="oLv"></span></div>
+    <div><span class="lb">판 크기</span><span id="oN"></span></div>
+  </div></section>
+  <section class="pn" style="display:flex;flex-direction:column;gap:12px">
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <svg id="bd" role="img" aria-label="오목판"></svg>
+    <div class="sc" id="sc"></div>
+    <div class="line mid"><button class="b" id="undo" onclick="undo()">↩ 무르기</button><button class="b pri" onclick="start()">🔄 새 판</button><button class="b ghost" onclick="rule()">❓ 하는 법</button></div>
+  </section>
+</div>
+<script src="cc.js"></script>
+<script>
+var $=CC.$, KEY='ccOmok';
+var S=CC.get(KEY,null)||{}; if(S.mode!=='duo') S.mode='solo'; if(S.n!==11) S.n=15; if(!{e:1,m:1,h:1}[S.lv]) S.lv='m';
+function save(){ CC.set(KEY,S); }
+var N, B, moves, turn, over, winLine, busy, score={1:0,2:0}, scoreKey='';
+var DIR=[[0,1],[1,0],[1,1],[1,-1]], C=40;
+function start(){ N=S.n; B=[]; for(var r=0;r<N;r++){ B.push([]); for(var c=0;c<N;c++) B[r].push(0); }
+  moves=[]; turn=1; over=0; winLine=null; busy=false;
+  var k=S.mode+S.lv+S.n; if(k!==scoreKey){ scoreKey=k; score={1:0,2:0}; }
+  paint(); }
+function setMode(v){ S.mode=v; save(); start(); }
+function setLv(v){ S.lv=v; save(); start(); }
+function setN(v){ S.n=+v; save(); start(); }
+function inb(r,c){ return r>=0&&c>=0&&r<N&&c<N; }
+/* (r,c)에 p가 놓였을 때 이어진 다섯 줄을 찾는다 */
+function fiveAt(r,c,p){ for(var d=0;d<4;d++){ var dr=DIR[d][0], dc=DIR[d][1], line=[[r,c]], i;
+    for(i=1;inb(r+dr*i,c+dc*i)&&B[r+dr*i][c+dc*i]===p;i++) line.push([r+dr*i,c+dc*i]);
+    for(i=1;inb(r-dr*i,c-dc*i)&&B[r-dr*i][c-dc*i]===p;i++) line.unshift([r-dr*i,c-dc*i]);
+    if(line.length>=5) return line; } return null; }
+function put(r,c){ B[r][c]=turn; moves.push([r,c,turn]); var w=fiveAt(r,c,turn);
+  if(w){ over=turn; winLine=w; score[turn]++; CC.beep(880,.3,.2); }
+  else if(moves.length===N*N){ over=3; }
+  else { turn=3-turn; CC.beep(turn===1?420:520,.05,.1); } }
+function tap(r,c){ if(over||busy||!inb(r,c)||B[r][c]) return; put(r,c); paint();
+  if(!over&&S.mode==='solo'&&turn===2){ busy=true; paint(); setTimeout(function(){ var m=think(2); busy=false; if(m) put(m[0],m[1]); paint(); },380); } }
+function undo(){ if(busy||!moves.length) return; var k=S.mode==='solo'?(moves[moves.length-1][2]===2?2:1):1;
+  if(over&&over<3) score[over]=Math.max(0,score[over]-1);
+  while(k-->0&&moves.length){ var m=moves.pop(); B[m[0]][m[1]]=0; }
+  over=0; winLine=null; turn=moves.length?3-moves[moves.length-1][2]:1; paint(); }
+
+/* ---------- 컴퓨터 ---------- 빈 칸마다 「내가 두면 얼마나 좋은가 + 상대가 두면 얼마나 아픈가」를 센다 */
+function lineScore(r,c,p){ var t=0;
+  for(var d=0;d<4;d++){ var dr=DIR[d][0], dc=DIR[d][1], n=1, open=0, i;
+    for(i=1;inb(r+dr*i,c+dc*i)&&B[r+dr*i][c+dc*i]===p;i++) n++;
+    if(inb(r+dr*i,c+dc*i)&&B[r+dr*i][c+dc*i]===0) open++;
+    for(i=1;inb(r-dr*i,c-dc*i)&&B[r-dr*i][c-dc*i]===p;i++) n++;
+    if(inb(r-dr*i,c-dc*i)&&B[r-dr*i][c-dc*i]===0) open++;
+    if(n>=5) t+=1e6; else if(!open) t+=0;
+    else if(n===4) t+=open===2?1e5:1e4;
+    else if(n===3) t+=open===2?5e3:500;
+    else if(n===2) t+=open===2?200:50;
+    else t+=open===2?10:2; }
+  return t; }
+function cands(){ var out=[], seen={};
+  moves.forEach(function(m){ for(var dr=-2;dr<=2;dr++) for(var dc=-2;dc<=2;dc++){ var r=m[0]+dr, c=m[1]+dc, k=r*N+c; if(inb(r,c)&&!B[r][c]&&!seen[k]){ seen[k]=1; out.push([r,c]); } } });
+  return out; }
+function rate(p){ var mid=(N-1)/2; return cands().map(function(x){ var a=lineScore(x[0],x[1],p), d=lineScore(x[0],x[1],3-p);
+    return {r:x[0],c:x[1],a:a,d:d,v:a+d*.9-(Math.abs(x[0]-mid)+Math.abs(x[1]-mid))*.5}; }).sort(function(x,y){ return y.v-x.v; }); }
+function think(p){ if(!moves.length){ var m=(N-1)/2; return [m,m]; }
+  var L=rate(p); if(!L.length) return null;
+  var win=L.filter(function(x){ return x.a>=1e6; })[0]; if(win) return [win.r,win.c];
+  if(S.lv==='e'){   /* 쉬움: 다섯은 막지만 셋·넷은 자주 놓친다 */
+    var blk=L.filter(function(x){ return x.d>=1e6; })[0]; if(blk&&Math.random()<.85) return [blk.r,blk.c];
+    L.forEach(function(x){ x.v=(x.a+Math.min(x.d,5e3)*.35)*(.4+Math.random()); }); L.sort(function(x,y){ return y.v-x.v; });
+    var pick=L[Math.floor(Math.random()*Math.min(3,L.length))]; return [pick.r,pick.c]; }
+  if(S.lv==='m'){ var top=L.filter(function(x){ return x.v>=L[0].v-Math.abs(L[0].v)*.08; }); var q=top[Math.floor(Math.random()*top.length)]||L[0]; return [q.r,q.c]; }
+  /* 어려움: ① 넷을 이어 가며 이기는 길이 있으면 그 길로 ② 좋은 자리 몇 곳에 미리 둬 보고, 상대에게 그런 길을 내주지 않는 자리를 고른다 */
+  var blk5=L.filter(function(x){ return x.d>=1e6; })[0]; if(blk5) return [blk5.r,blk5.c];
+  var w=vcf(p,6); if(w) return w;
+  var T=L.slice(0,10).map(function(x){ B[x.r][x.c]=p; moves.push([x.r,x.c,p]);
+    var R=rate(3-p), opp=0, mine=0; R.forEach(function(y){ if(y.a>opp) opp=y.a; if(y.d>mine) mine=y.d; });
+    moves.pop(); B[x.r][x.c]=0;
+    if(x.a>=1e4&&x.a<1e5) opp=Math.min(opp,8999);   /* 내가 넷을 만들면 상대는 막아야 한다 */
+    return {r:x.r,c:x.c,v:x.v-(opp>=9e3?opp*2:opp*.2)+mine*.3}; }).sort(function(x,y){ return y.v-x.v; });
+  for(var i=0;i<Math.min(8,T.length);i++){ var x=T[i]; B[x.r][x.c]=p; moves.push([x.r,x.c,p]); var bad=vcf(3-p,4); moves.pop(); B[x.r][x.c]=0; if(!bad) return [x.r,x.c]; }
+  return [T[0].r,T[0].c]; }
+/* (r,c)를 지나는 줄에서 p가 두면 다섯이 되는 빈 칸들 */
+function winsThrough(r,c,p){ var out=[];
+  for(var d=0;d<4;d++) for(var i=-4;i<=4;i++){ if(!i) continue; var rr=r+DIR[d][0]*i, cc=c+DIR[d][1]*i; if(!inb(rr,cc)||B[rr][cc]) continue;
+    B[rr][cc]=p; var f=fiveAt(rr,cc,p); B[rr][cc]=0; if(f) out.push([rr,cc]); }
+  return out; }
+/* 넷(다음에 다섯이 되는 수)만 계속 둬서 이기는 첫 수를 찾는다. 없으면 null */
+function vcf(p,depth){ if(depth<=0) return null; var cs=cands();
+  for(var k=0;k<cs.length;k++){ var r=cs[k][0], c=cs[k][1]; B[r][c]=p;
+    if(fiveAt(r,c,p)){ B[r][c]=0; return [r,c]; }
+    var w=winsThrough(r,c,p), ok=false;
+    if(w.length>=2) ok=true;
+    else if(w.length===1){ var q=w[0]; B[q[0]][q[1]]=3-p;
+      if(!fiveAt(q[0],q[1],3-p)&&!winsThrough(q[0],q[1],3-p).length){ moves.push([r,c,p],[q[0],q[1],3-p]); ok=!!vcf(p,depth-1); moves.pop(); moves.pop(); }
+      B[q[0]][q[1]]=0; }
+    B[r][c]=0; if(ok) return [r,c]; }
+  return null; }
+
+/* ---------- 그리기 ---------- */
+function paint(){
+  $('oMode').innerHTML=seg(S.mode,[['solo','🙂 혼자'],['duo','👫 둘이서']],'setMode');
+  $('oLv').innerHTML=seg(S.lv,[['e','쉬움'],['m','보통'],['h','어려움']],'setLv'); $('lvBox').hidden=S.mode!=='solo';
+  $('oN').innerHTML=seg(S.n,[[11,'작게'],[15,'크게']],'setN');
+  var solo=S.mode==='solo', nm={1:solo?'나':'검은 돌',2:solo?'컴퓨터':'흰 돌'}, m;
+  if(over===3) m='🤝 비겼어요';
+  else if(over) m='<span class="dot '+(over===1?'dk':'wh')+'"></span>🎉 '+nm[over]+(solo&&over===2?'가':solo?'':'이')+' 이겼어요!';
+  else m='<span class="dot '+(turn===1?'dk':'wh')+'"></span>'+(solo?(turn===1?'내 차례':'컴퓨터가 생각 중…'):nm[turn]+' 차례');
+  $('msg').innerHTML=m;
+  $('sc').innerHTML='<span><i class="dot dk"></i>'+nm[1]+' '+score[1]+'</span><span><i class="dot wh"></i>'+nm[2]+' '+score[2]+'</span>';
+  $('undo').disabled=busy||!moves.length;
+  var W=C*N, h='<rect width="'+W+'" height="'+W+'" fill="#E7B96A"/>', i, last=moves[moves.length-1];
+  for(i=0;i<N;i++){ var p=C/2+i*C; h+='<path d="M'+(C/2)+' '+p+'H'+(W-C/2)+'M'+p+' '+(C/2)+'V'+(W-C/2)+'" stroke="#5A3D17" stroke-width="'+(i===0||i===N-1?2.4:1.2)+'"/>'; }
+  var st=N===15?[3,7,11]:[2,5,8]; st.forEach(function(a){ st.forEach(function(b){ h+='<circle cx="'+(C/2+a*C)+'" cy="'+(C/2+b*C)+'" r="4" fill="#5A3D17"/>'; }); });
+  moves.forEach(function(mv){ var x=C/2+mv[1]*C, y=C/2+mv[0]*C; h+='<circle cx="'+x+'" cy="'+(y+1.5)+'" r="17" fill="rgba(0,0,0,.25)"/><circle cx="'+x+'" cy="'+y+'" r="17" fill="url(#'+(mv[2]===1?'gb':'gw')+')" stroke="'+(mv[2]===1?'#000':'#999')+'" stroke-width="1"/>'; });
+  if(last&&!winLine) h+='<circle cx="'+(C/2+last[1]*C)+'" cy="'+(C/2+last[0]*C)+'" r="5" fill="#E5432F"/>';
+  if(winLine){ var a=winLine[0], b=winLine[winLine.length-1]; h+='<path d="M'+(C/2+a[1]*C)+' '+(C/2+a[0]*C)+'L'+(C/2+b[1]*C)+' '+(C/2+b[0]*C)+'" stroke="#E5432F" stroke-width="7" stroke-linecap="round" opacity=".85"/>'; }
+  var bd=$('bd'); bd.setAttribute('viewBox','0 0 '+W+' '+W); bd.setAttribute('class',over||busy?'wait':'');
+  bd.innerHTML='<defs><radialGradient id="gb" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#666"/><stop offset=".5" stop-color="#1b1b1b"/><stop offset="1" stop-color="#000"/></radialGradient><radialGradient id="gw" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#eee"/><stop offset="1" stop-color="#bbb"/></radialGradient></defs>'+h; }
+$('bd').addEventListener('click',function(e){ var b=this.getBoundingClientRect(), k=C*N/b.width; tap(Math.floor((e.clientY-b.top)*k/C),Math.floor((e.clientX-b.left)*k/C)); });
+function seg(cur,list,fn){ return '<span class="seg">'+list.map(function(o){ return '<button aria-pressed="'+(String(o[0])===String(cur))+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</span>'; }
+function rule(){ var m=CC.modal('<h2>❓ 하는 법</h2><div class="rule"><div>검은 돌이 먼저 둬요.</div><div>줄이 만나는 곳을 눌러 돌을 놓아요.</div><div>가로, 세로, 대각선으로 <b>다섯 개</b>를 먼저 이으면 이겨요.</div></div><div class="line end"><button class="b pri" id="ruleOk">알겠어요</button></div>'); m.querySelector('#ruleOk').onclick=m.close; }
+start();
+</script>
+<script src="zoom.js"></script>
+<script src="visit.js" async></script>
+</body></html>
