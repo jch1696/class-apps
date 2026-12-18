@@ -86,7 +86,9 @@ function save(){ CC.set(KEY,S); }
 
 /* ---------- 글자 크기 맞추기 ---------- */
 var cv=document.createElement('canvas').getContext('2d');
-function wide(t,f){ cv.font='700 100px '+f+',sans-serif'; return Math.max(1,cv.measureText(t).width)/100; }   /* 글자 높이 1일 때의 너비 */
+var FW={dod:700,bat:700,jua:400,do:400,blk:400};   /* 굵기가 하나뿐인 글꼴은 억지로 굵게 하지 않는다(글자가 뭉개짐) */
+function fw(){ return FW[S.font]||400; }
+function wide(t,f){ cv.font=fw()+' 100px '+f+',sans-serif'; return Math.max(1,cv.measureText(t).width)/100; }   /* 글자 높이 1일 때의 너비 */
 function fit(lines,f,w,mx){ var m=Math.max.apply(null,lines.map(function(t){ return wide(t,f); })); return Math.min(mx,w/m); }
 function ff(){ return FN[S.font]+',"Malgun Gothic",sans-serif'; }
 
@@ -97,7 +99,7 @@ function people(){ return S.tent.list.split('\n').map(function(s){ return s.trim
 function face(p,w,h,y,up){
   var f=ff(), hd=S.head.trim(), hh=hd?h*.17:0, fh=h*.06, ah=h-hh-fh, nm=p.n+(S.tent.tail?' '+S.tent.tail.trim():'');
   var rs=p.r?fit([p.r],f,w*.8,ah*.2):0, ns=fit([nm],f,w*.84,ah*(p.r?.5:.62));
-  return '<div class="face'+(up?' up':'')+'" style="top:'+y+'mm;width:'+w+'mm;height:'+h+'mm;font-family:'+f.replace(/"/g,'&quot;')+';font-weight:700;padding-top:'+(hh-fh).toFixed(2)+'mm">'+
+  return '<div class="face'+(up?' up':'')+'" style="top:'+y+'mm;width:'+w+'mm;height:'+h+'mm;font-family:'+f.replace(/"/g,'&quot;')+';font-weight:'+fw()+';padding-top:'+(hh-fh).toFixed(2)+'mm">'+
     (hd?'<div class="hd" style="height:'+hh.toFixed(2)+'mm;background:'+S.color+';font-size:'+fit([hd],f,w*.88,hh*.5).toFixed(2)+'mm">'+esc(hd)+'</div>':'')+
     (p.r?'<div style="font-size:'+rs.toFixed(2)+'mm;color:'+S.color+';margin-bottom:'+(ah*.03).toFixed(2)+'mm">'+esc(p.r)+'</div>':'')+
     '<div style="font-size:'+ns.toFixed(2)+'mm">'+esc(nm)+'</div>'+
@@ -125,7 +127,7 @@ function signs(){
     var ah=H-hh-fh, side=deg!==null&&land&&(it.a==='l'||it.a==='r'), az=deg===null?0:(side?Math.min(ah*.5,W*.26):Math.min(ah*.36,W*.5));
     var tw=(side?W-az-W*.14:W*.88), th=(side||deg===null?ah*.8:ah*.86-az), fs=fit(lines,f,tw,th/(lines.length*1.14));
     var txt='<div style="font-size:'+fs.toFixed(2)+'mm">'+lines.map(esc).join('<br>')+'</div>', arr=deg===null?'':arrow(deg,az.toFixed(1));
-    pages.push('<div class="sgp" style="font-family:'+f.replace(/"/g,'&quot;')+';font-weight:700;padding-top:'+(hh-fh).toFixed(2)+'mm;'+(side?'flex-direction:row;gap:'+(W*.04).toFixed(1)+'mm':'gap:'+(ah*.03).toFixed(1)+'mm')+'">'+
+    pages.push('<div class="sgp" style="font-family:'+f.replace(/"/g,'&quot;')+';font-weight:'+fw()+';padding-top:'+(hh-fh).toFixed(2)+'mm;'+(side?'flex-direction:row;gap:'+(W*.04).toFixed(1)+'mm':'gap:'+(ah*.03).toFixed(1)+'mm')+'">'+
       (hd?'<div class="hd" style="height:'+hh.toFixed(2)+'mm;background:'+S.color+';font-size:'+fit([hd],f,W*.9,hh*.52).toFixed(2)+'mm">'+esc(hd)+'</div>':'')+
       (side&&it.a==='l'?arr+txt:txt+arr)+
       '<div class="ft" style="height:'+fh.toFixed(2)+'mm;background:'+S.color+'"></div></div>'); });
@@ -178,7 +180,7 @@ function ui(){
     '<div><span class="lb">글꼴</span>'+seg(S.font,FL,'setFont')+'</div>';
 }
 /* 글꼴이 내려온 뒤에 크기를 다시 맞춘다 */
-function fonts(){ draw(); try{ document.fonts.load('700 40px '+FN[S.font],'가나다').then(draw,function(){}); }catch(e){} }
+function fonts(){ draw(); try{ document.fonts.load(fw()+' 40px '+FN[S.font],'가나다').then(draw,function(){}); }catch(e){} }
 ui(); fonts();
 </script>
 <script src="zoom.js"></script>
