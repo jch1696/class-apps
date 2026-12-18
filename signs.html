@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>명패·안내판 만들기</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Do+Hyeon&family=Gowun+Dodum&family=Gowun+Batang:wght@700&family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.wrap{max-width:1360px}
+.two{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.pn h2{font-size:21px}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{font-size:17px;border:0;background:#fff;padding:8px 13px;cursor:pointer;color:var(--ink);min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.its{display:flex;flex-wrap:wrap;gap:7px}
+.its button{font-size:19px;cursor:pointer;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:9px 14px;min-height:48px}
+.its button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.ops{display:flex;flex-direction:column;gap:12px}
+.ops input[type=text],.ops textarea{width:100%}
+.ops .lb{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw button{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px var(--line);cursor:pointer;padding:0}
+.sw button[aria-pressed="true"]{box-shadow:0 0 0 4px var(--ink)}
+.sg{border:2px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;background:#fff}
+.sg .hd{display:flex;align-items:center;justify-content:space-between;font-size:16px;color:var(--muted)}
+.ar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.ar button{height:44px;font-size:21px;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;cursor:pointer;padding:0}
+.ar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.bar{position:sticky;top:8px;z-index:50;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:var(--shadow)}
+#pv{display:flex;flex-wrap:wrap;gap:8mm;align-items:flex-start;transform-origin:0 0}
+#pvw{overflow:hidden}
+.warn{color:var(--bad);font-size:16px}
+/* 인쇄되는 종이. 안의 길이는 모두 mm */
+.sheet{position:relative;overflow:hidden;background:#fff;contain:strict;box-shadow:0 2px 14px rgba(0,0,0,.25);flex:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet *{box-sizing:border-box}
+.face{position:absolute;left:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.12;color:#1c1c1c;white-space:nowrap}
+.face.up{transform:rotate(180deg)}
+.face .hd{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:center;color:#fff}
+.face .ft{position:absolute;left:0;right:0;bottom:0}
+.fold{position:absolute;left:0;right:0;border-top:.25mm dashed #b5b5b5}
+.cut{position:absolute;left:0;right:0;border-top:.25mm solid #8a8a8a}
+.mk{position:absolute;right:3mm;font-size:2.6mm;color:#9a9a9a;font-family:sans-serif;background:#fff;padding:0 1mm;transform:translateY(-50%)}
+.sgp{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#1c1c1c;line-height:1.14;white-space:nowrap}
+.sgp .hd{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:center;color:#fff}
+.sgp .ft{position:absolute;left:0;right:0;bottom:0}
+.sgp svg{flex:none}
+@media print{
+  html{zoom:1!important}
+  html,body{margin:0!important;padding:0!important;background:#fff!important}
+  .wrap{display:block;max-width:none;margin:0;padding:0}
+  .two,.col,#pvw,#pv{display:block!important;transform:none!important;width:auto!important;height:auto!important;overflow:visible!important}
+  .noprint,.two>.col.noprint{display:none!important}
+  .sheet{box-shadow:none;break-after:page;break-inside:avoid}
+  .sheet:last-child{break-after:auto}
+}
+</style><style id="pgs"></style></head><body>
+<div class="wrap">
+  <div class="top noprint"><h1>📛 명패·안내판 만들기</h1><a class="home" href="./">← 앱 모음</a></div>
+  <div class="two">
+    <div class="col noprint">
+      <section class="pn"><h2>① 만들 것</h2><div class="its" id="its"></div></section>
+      <section class="pn"><h2>② 내용</h2><div class="ops" id="ops"></div></section>
+      <section class="pn"><h2>③ 모양</h2><div class="ops" id="look"></div></section>
+    </div>
+    <div class="col">
+      <div class="bar noprint"><button class="b pri" onclick="printIt()">🖨 인쇄 · PDF</button><span class="note" id="cnt"></span></div>
+      <div id="pvw"><div id="pv"></div></div>
+    </div>
+  </div>
+</div>
+<script src="cc.js"></script>
+<script>
+var KEY='ccSigns', $=CC.$, esc=CC.esc;
+var FN={jua:'"Jua"',dod:'"Gowun Dodum"',do:'"Do Hyeon"',bat:'"Gowun Batang"',blk:'"Black Han Sans"'};
+var FL=[['dod','단정한'],['jua','동글동글'],['do','또박또박'],['bat','붓글씨 느낌'],['blk','굵고 크게']];
+var CL=['#1F3A5F','#2F6FDB','#2F7D6B','#D2553F','#8A4FA3','#333333'];
+var AR=[['','없음',null],['l','←',180],['r','→',0],['u','↑',-90],['d','↓',90],['ul','↖',-135],['ur','↗',-45]];
+var S=CC.get(KEY,null)||{};
+function def(o,k,v){ if(o[k]===undefined||o[k]===null) o[k]=v; }
+def(S,'mode','tent'); def(S,'color',CL[0]); def(S,'font','dod'); def(S,'head','');
+def(S,'tent',{}); def(S.tent,'list',''); def(S.tent,'per',1); def(S.tent,'tail','');
+def(S,'sign',{}); def(S.sign,'dir','l'); if(!Array.isArray(S.sign.items)||!S.sign.items.length) S.sign.items=[{t:'',a:'r'}];
+if(CL.indexOf(S.color)<0) S.color=CL[0]; if(!FN[S.font]) S.font='dod';
+function save(){ CC.set(KEY,S); }
+
+/* ---------- 글자 크기 맞추기 ---------- */
+var cv=document.createElement('canvas').getContext('2d');
+function wide(t,f){ cv.font='700 100px '+f+',sans-serif'; return Math.max(1,cv.measureText(t).width)/100; }   /* 글자 높이 1일 때의 너비 */
+function fit(lines,f,w,mx){ var m=Math.max.apply(null,lines.map(function(t){ return wide(t,f); })); return Math.min(mx,w/m); }
+function ff(){ return FN[S.font]+',"Malgun Gothic",sans-serif'; }
+
+/* ---------- 명패 ---------- 한 줄에 한 명. 탭이나 쉼표로 나눴으면 마지막 칸이 이름, 아니면 마지막 낱말이 이름 */
+function people(){ return S.tent.list.split('\n').map(function(s){ return s.trim(); }).filter(Boolean).slice(0,60).map(function(s){
+  var a=/[\t,]/.test(s)?s.split(/[\t,]/).map(function(x){ return x.trim(); }).filter(Boolean):s.split(/\s+/);
+  if(a.length<2) return {r:'',n:a[0]||''}; return {r:a.slice(0,-1).join(' '),n:a[a.length-1]}; }); }
+function face(p,w,h,y,up){
+  var f=ff(), hd=S.head.trim(), hh=hd?h*.17:0, fh=h*.06, ah=h-hh-fh, nm=p.n+(S.tent.tail?' '+S.tent.tail.trim():'');
+  var rs=p.r?fit([p.r],f,w*.8,ah*.2):0, ns=fit([nm],f,w*.84,ah*(p.r?.5:.62));
+  return '<div class="face'+(up?' up':'')+'" style="top:'+y+'mm;width:'+w+'mm;height:'+h+'mm;font-family:'+f.replace(/"/g,'&quot;')+';font-weight:700;padding-top:'+(hh-fh).toFixed(2)+'mm">'+
+    (hd?'<div class="hd" style="height:'+hh.toFixed(2)+'mm;background:'+S.color+';font-size:'+fit([hd],f,w*.88,hh*.5).toFixed(2)+'mm">'+esc(hd)+'</div>':'')+
+    (p.r?'<div style="font-size:'+rs.toFixed(2)+'mm;color:'+S.color+';margin-bottom:'+(ah*.03).toFixed(2)+'mm">'+esc(p.r)+'</div>':'')+
+    '<div style="font-size:'+ns.toFixed(2)+'mm">'+esc(nm)+'</div>'+
+    '<div class="ft" style="height:'+fh.toFixed(2)+'mm;background:'+S.color+'"></div></div>';
+}
+function tents(){
+  var ps=people(), two=+S.tent.per===2, W=two?210:297, H=two?297:210, pages=[];
+  if(!ps.length) ps=[{r:'직함',n:'이름'}];
+  var tH=two?H/2:H, fH=tH/2;
+  for(var i=0;i<ps.length;i+=two?2:1){ var h='';
+    for(var k=0;k<(two?2:1);k++){ var p=ps[i+k]; if(!p) break; var y0=k*tH;
+      h+=face(p,W,fH,y0,true)+face(p,W,fH,y0+fH,false)+'<div class="fold" style="top:'+(y0+fH)+'mm"></div><span class="mk" style="top:'+(y0+fH)+'mm">접는 선</span>'; }
+    if(two) h+='<div class="cut" style="top:'+tH+'mm"></div><span class="mk" style="top:'+tH+'mm">✂ 자르는 선</span>';
+    pages.push(h); }
+  return {W:W,H:H,pages:pages,n:ps.length};
+}
+
+/* ---------- 안내판 ---------- */
+function arrow(deg,sz){ return '<svg width="'+sz+'mm" height="'+sz+'mm" viewBox="0 0 100 100" aria-hidden="true"><path transform="rotate('+deg+' 50 50)" d="M6 38h50V16l40 34-40 34V62H6z" fill="'+S.color+'"/></svg>'; }
+function signs(){
+  var land=S.sign.dir==='l', W=land?297:210, H=land?210:297, f=ff(), hd=S.head.trim(), hh=hd?H*.13:0, fh=H*.035, pages=[];
+  S.sign.items.forEach(function(it){
+    var lines=String(it.t||'').split('\n').map(function(s){ return s.trim(); }).filter(Boolean).slice(0,3); if(!lines.length) lines=['안내할 곳'];
+    var deg=null; AR.forEach(function(a){ if(a[0]===it.a) deg=a[2]; });
+    var ah=H-hh-fh, side=deg!==null&&land&&(it.a==='l'||it.a==='r'), az=deg===null?0:(side?Math.min(ah*.5,W*.26):Math.min(ah*.36,W*.5));
+    var tw=(side?W-az-W*.14:W*.88), th=(side||deg===null?ah*.8:ah*.86-az), fs=fit(lines,f,tw,th/(lines.length*1.14));
+    var txt='<div style="font-size:'+fs.toFixed(2)+'mm">'+lines.map(esc).join('<br>')+'</div>', arr=deg===null?'':arrow(deg,az.toFixed(1));
+    pages.push('<div class="sgp" style="font-family:'+f.replace(/"/g,'&quot;')+';font-weight:700;padding-top:'+(hh-fh).toFixed(2)+'mm;'+(side?'flex-direction:row;gap:'+(W*.04).toFixed(1)+'mm':'gap:'+(ah*.03).toFixed(1)+'mm')+'">'+
+      (hd?'<div class="hd" style="height:'+hh.toFixed(2)+'mm;background:'+S.color+';font-size:'+fit([hd],f,W*.9,hh*.52).toFixed(2)+'mm">'+esc(hd)+'</div>':'')+
+      (side&&it.a==='l'?arr+txt:txt+arr)+
+      '<div class="ft" style="height:'+fh.toFixed(2)+'mm;background:'+S.color+'"></div></div>'); });
+  return {W:W,H:H,pages:pages,n:pages.length};
+}
+
+/* ---------- 그리기 ---------- */
+function draw(){ var r=S.mode==='tent'?tents():signs(), n=r.pages.length;
+  $('pgs').textContent='@page{size:'+r.W+'mm '+r.H+'mm;margin:0}';
+  $('pv').innerHTML=r.pages.map(function(p){ return '<div class="sheet" style="width:'+r.W+'mm;height:'+(r.H-.3)+'mm">'+p+'</div>'; }).join('');
+  $('cnt').textContent='A4 '+(r.W>r.H?'가로 ':'세로 ')+n+'장'+(S.mode==='tent'?' · 명패 '+r.n+'개':'');
+  scale(r,n); }
+var lastR=null;
+function scale(r,n){ if(r) lastR=[r,n]; if(!lastR) return; r=lastR[0]; n=lastR[1]; var mm=96/25.4, w=$('pvw').clientWidth, cols=n===1?1:(n>6&&w>700?3:2), sw=r.W*mm+8*mm, maxH=n===1?720:99999, k=Math.min(1,w/(cols*sw),maxH/(r.H*mm));
+  $('pv').style.width=(cols*sw+2)+'px'; $('pv').style.transform='scale('+k+')'; $('pvw').style.height=Math.ceil($('pv').offsetHeight*k+12)+'px'; }
+window.addEventListener('resize',function(){ scale(); });
+var dt=null; function later(){ save(); clearTimeout(dt); dt=setTimeout(draw,160); }
+function printIt(){ save(); draw(); var go=function(){ window.print(); };
+  if(CC.get('ccEnvTip',0)){ go(); return; }
+  var m=CC.modal('<h2>🖨 인쇄 창에서 확인</h2><div>1. 용지: <b>A4</b><br>2. 여백: <b>없음</b><br>3. 배율: <b>100%</b><br>4. <b>배경 그래픽</b> 켜기<br><br>PDF는 프린터 자리에서 「PDF로 저장」을 골라요.</div><label class="line"><input type="checkbox" id="tipX" style="width:22px;height:22px"> 다음부터 보지 않기</label><div class="line end"><button class="b pri" id="tipOk">인쇄 창 열기</button></div>');
+  m.querySelector('#tipOk').onclick=function(){ if(m.querySelector('#tipX').checked) CC.set('ccEnvTip',1); m.close(); go(); }; }
+
+/* ---------- 고르는 칸 ---------- */
+function seg(cur,list,fn){ return '<span class="seg">'+list.map(function(o){ return '<button aria-pressed="'+(String(o[0])===String(cur))+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</span>'; }
+function setMode(m){ S.mode=m; save(); ui(); draw(); }
+function setPer(v){ S.tent.per=+v; save(); ui(); draw(); }
+function setDir(v){ S.sign.dir=v; save(); ui(); draw(); }
+function setFont(v){ S.font=v; save(); ui(); fonts(); }
+function setColor(v){ S.color=v; save(); ui(); draw(); }
+function setArrow(i,a){ S.sign.items[i].a=a; save(); ui(); draw(); }
+function addSign(){ if(S.sign.items.length>=30) return; S.sign.items.push({t:'',a:S.sign.items[S.sign.items.length-1].a}); save(); ui(); draw(); var t=document.querySelectorAll('#ops textarea'); t[t.length-1].focus(); }
+function delSign(i){ S.sign.items.splice(i,1); if(!S.sign.items.length) S.sign.items=[{t:'',a:'r'}]; save(); ui(); draw(); }
+function ui(){
+  $('its').innerHTML=[['tent','📛','명패'],['sign','➡️','안내판']].map(function(o){ return '<button aria-pressed="'+(S.mode===o[0])+'" onclick="setMode(\''+o[0]+'\')">'+o[1]+' '+o[2]+'</button>'; }).join('');
+  var h='';
+  if(S.mode==='tent'){
+    h='<div><label class="lb" for="tList">한 줄에 한 명 (직함 이름)</label><textarea id="tList" rows="8" placeholder="교장 김하늘&#10;운영위원장 이바다&#10;박나무" oninput="S.tent.list=this.value;later()">'+esc(S.tent.list)+'</textarea><div class="note">엑셀에서 두 칸을 복사해 붙여도 돼요.</div></div>'+
+      '<div><label class="lb" for="tTail">이름 뒤에 붙일 말</label><input type="text" id="tTail" maxlength="8" placeholder="예: 님, 위원" value="'+esc(S.tent.tail)+'" oninput="S.tent.tail=this.value;later()"></div>'+
+      '<div><span class="lb">크기</span>'+seg(S.tent.per,[[1,'크게 (한 장에 1개)'],[2,'작게 (한 장에 2개)']],'setPer')+'</div>';
+  } else {
+    h=S.sign.items.map(function(it,i){ return '<div class="sg"><div class="hd"><span>'+(i+1)+'번째 장</span>'+(S.sign.items.length>1?'<button class="b sm ghost" onclick="delSign('+i+')" aria-label="'+(i+1)+'번째 장 지우기">지우기</button>':'')+'</div>'+
+      '<textarea rows="2" aria-label="'+(i+1)+'번째 장 글" placeholder="6학년 1반 교실" oninput="S.sign.items['+i+'].t=this.value;later()">'+esc(it.t)+'</textarea>'+
+      '<div class="ar" role="group" aria-label="화살표">'+AR.map(function(a){ return '<button aria-pressed="'+(it.a===a[0])+'" aria-label="화살표 '+(a[0]?a[1]:'없음')+'" onclick="setArrow('+i+',\''+a[0]+'\')">'+(a[0]?a[1]:'✕')+'</button>'; }).join('')+'</div></div>'; }).join('')+
+      '<button class="b" onclick="addSign()">＋ 한 장 더</button>'+
+      '<div><span class="lb">종이 방향</span>'+seg(S.sign.dir,[['l','가로'],['p','세로']],'setDir')+'</div>';
+  }
+  $('ops').innerHTML=h;
+  $('look').innerHTML='<div><label class="lb" for="hd">위쪽 띠에 넣을 글</label><input type="text" id="hd" maxlength="40" placeholder="예: 학부모 공개수업" value="'+esc(S.head)+'" oninput="S.head=this.value;later()"></div>'+
+    '<div><span class="lb">색</span><div class="sw">'+CL.map(function(c){ return '<button style="background:'+c+'" aria-pressed="'+(S.color===c)+'" aria-label="색 '+c+'" onclick="setColor(\''+c+'\')"></button>'; }).join('')+'</div></div>'+
+    '<div><span class="lb">글꼴</span>'+seg(S.font,FL,'setFont')+'</div>';
+}
+/* 글꼴이 내려온 뒤에 크기를 다시 맞춘다 */
+function fonts(){ draw(); try{ document.fonts.load('700 40px '+FN[S.font],'가나다').then(draw,function(){}); }catch(e){} }
+ui(); fonts();
+</script>
+<script src="zoom.js"></script>
+<script src="visit.js" async></script>
+</body></html>
