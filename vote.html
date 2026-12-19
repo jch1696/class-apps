@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko" data-subject="cc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>우리 반 투표</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="theme-cc.css">
+<style>
+.wrap{max-width:820px}
+.pn{display:flex;flex-direction:column;gap:12px}
+.lb{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.big-q{font-family:var(--display);font-size:clamp(24px,5vw,36px);text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.msg{text-align:center;font-size:19px;min-height:1.4em}
+.msg.good{color:#2E7D4F}.msg.warn{color:#C2372D}
+.op{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px}
+.op input{min-width:0;width:100%}
+.join{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+@media (max-width:600px){.join{grid-template-columns:1fr;justify-items:center;text-align:center}}
+#qr{width:200px;height:200px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px}
+#qr svg{width:100%;height:100%;display:block}
+.code{font-family:var(--display);font-size:clamp(48px,11vw,84px);letter-spacing:.08em;line-height:1.1;color:var(--accent)}
+.cnt{font-family:var(--display);font-size:clamp(26px,5vw,38px);text-align:center}
+.pick{display:grid;gap:12px}
+.pick button{font-family:var(--display);font-size:clamp(22px,4.6vw,30px);padding:18px 14px;border-radius:18px;border:3px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;word-break:keep-all;overflow-wrap:anywhere;min-height:72px}
+.pick button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:#fff}
+.pick button:disabled{cursor:default;opacity:.6}
+.pick button[aria-pressed="true"]:disabled{opacity:1}
+.bar{display:grid;grid-template-columns:minmax(90px,30%) 1fr auto;gap:10px;align-items:center;font-size:20px;margin-bottom:10px}
+.bar .nm{word-break:keep-all;overflow-wrap:anywhere}
+.bar .tr{height:34px;background:#F1E8D8;border-radius:10px;overflow:hidden}
+.bar .fl{height:100%;background:var(--accent);border-radius:10px;min-width:2px;transition:width .4s}
+.bar.top1 .nm{font-family:var(--display)}
+.bar .nn{font-family:var(--display);font-size:24px;min-width:3.2em;text-align:right}
+#codeIn{font-family:var(--display);font-size:32px;width:7em;text-align:center;letter-spacing:.1em}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>🗳️ 우리 반 투표</h1><a class="home" href="./">← 앱 모음</a></div>
+
+  <!-- 처음: 들어가기 / 만들기 -->
+  <section class="pn" id="vHome" hidden>
+    <div class="msg">선생님이 알려 준 번호를 넣어요</div>
+    <div class="line mid"><input id="codeIn" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="방 번호 다섯 자리"><button class="b pri big" onclick="enter()">들어가기</button></div>
+    <div class="msg warn" id="homeMsg"></div>
+    <div class="line mid" style="margin-top:10px"><button class="b" onclick="show('vMake')">🧑‍🏫 투표 만들기 (선생님)</button></div>
+    <div class="note" style="text-align:center">이름을 적지 않는 투표예요. 누가 무엇을 골랐는지는 아무도 알 수 없어요.</div>
+  </section>
+
+  <!-- 선생님: 만들기 -->
+  <section class="pn" id="vMake" hidden>
+    <div><span class="lb">무엇을 정하나요</span><input id="qIn" maxlength="80" placeholder="예) 학급 티셔츠 색깔" style="width:100%"></div>
+    <div><span class="lb">보기 (2~6개)</span><div id="opts"></div>
+      <div class="line"><button class="b sm" onclick="addOpt()">＋ 보기 추가</button><button class="b sm ghost" onclick="preset(['찬성','반대'])">찬성·반대</button><button class="b sm ghost" onclick="preset(['찬성','반대','기권'])">찬성·반대·기권</button></div></div>
+    <div class="msg warn" id="makeMsg"></div>
+    <div class="line end"><button class="b ghost" id="makeBack" onclick="backFromMake()">닫기</button><button class="b pri big" onclick="begin()">투표 시작</button></div>
+  </section>
+
+  <!-- 선생님: 진행 -->
+  <section class="pn" id="vRun" hidden>
+    <div class="big-q" id="runQ"></div>
+    <div class="join"><div id="qr"></div><div><div class="lb">QR을 찍거나, 앱 모음의 「우리 반 투표」에서 번호를 넣어요</div><div class="code" id="runCode"></div></div></div>
+    <div class="cnt" id="runCnt"></div>
+    <div class="msg warn" id="runMsg"></div>
+    <div class="line end"><button class="b ghost" onclick="closeRoom()">방 닫기</button><button class="b pri big" onclick="finish()">마감하고 결과 보기</button></div>
+  </section>
+
+  <!-- 선생님: 결과 -->
+  <section class="pn" id="vEnd" hidden>
+    <div class="big-q" id="endQ"></div>
+    <div id="endBars"></div>
+    <div class="msg" id="endMsg"></div>
+    <div class="line end"><button class="b ghost" onclick="closeRoom()">방 닫기</button><button class="b" id="shareBtn" onclick="share()">학생 화면에도 결과 보이기</button><button class="b pri" onclick="again()">새 투표</button></div>
+  </section>
+
+  <!-- 학생 -->
+  <section class="pn" id="vStu" hidden>
+    <div class="big-q" id="stuQ"></div>
+    <div class="pick" id="stuPick"></div>
+    <div id="stuBars"></div>
+    <div class="msg" id="stuMsg" aria-live="polite"></div>
+  </section>
+</div>
+<script src="cc.js"></script>
+<script src="room-config.js"></script>
+<script src="room.js"></script>
+<script>
+var $=CC.$, esc=CC.esc, KEY='ccVote';
+var S=CC.get(KEY,null)||{};                 /* code: 내가 연 방, my: {방번호_회차: 고른 보기} */
+if(!S.my) S.my={}; function save(){ CC.set(KEY,S); }
+var room=null, entries=[], offRoom=null, offEnt=null, draft=['',''], role='', busy=false;
+function show(id){ ['vHome','vMake','vRun','vEnd','vStu'].forEach(function(v){ $(v).hidden=v!==id; }); if(id==='vMake') paintOpts(); }
+function stop(){ if(offRoom){ offRoom(); offRoom=null; } if(offEnt){ offEnt(); offEnt=null; } }
+
+/* ---------- 선생님 ---------- */
+function paintOpts(){ $('opts').innerHTML=draft.map(function(t,i){ return '<div class="op"><input maxlength="30" value="'+esc(t)+'" placeholder="보기 '+(i+1)+'" oninput="draft['+i+']=this.value" aria-label="보기 '+(i+1)+'">'+(draft.length>2?'<button class="b sm ghost" onclick="delOpt('+i+')" aria-label="보기 '+(i+1)+' 지우기">✕</button>':'<span></span>')+'</div>'; }).join(''); }
+function addOpt(){ if(draft.length<6){ draft.push(''); paintOpts(); } }
+function delOpt(i){ draft.splice(i,1); paintOpts(); }
+function preset(a){ draft=a.slice(); paintOpts(); }
+function backFromMake(){ if(room&&room.mine) show('vEnd'); else show('vHome'); }
+function begin(){ if(busy) return; var q=$('qIn').value.trim(), o=draft.map(function(s){ return s.trim(); }).filter(Boolean);
+  if(!q){ $('makeMsg').textContent='무엇을 정하는지 적어 주세요.'; return; }
+  if(o.length<2){ $('makeMsg').textContent='보기를 두 개 넘게 적어 주세요.'; return; }
+  if(o.some(function(x,i){ return o.indexOf(x)!==i; })){ $('makeMsg').textContent='같은 보기가 있어요.'; return; }
+  busy=true; $('makeMsg').textContent='여는 중…';
+  var st={q:q,opts:o,open:true,round:room&&room.mine?(room.state.round||1)+1:1,result:null}, p;
+  if(room&&room.mine) p=Room.patch(room.code,st).then(function(){ return room.code; });   /* 같은 방에서 새 투표 */
+  else p=Room.cleanup().then(function(){ return Room.create('vote',st); });
+  p.then(function(code){ busy=false; $('makeMsg').textContent=''; S.code=code; save(); host(code); },function(e){ busy=false; $('makeMsg').textContent=Room.why(e); }); }
+function host(code){ stop(); role='host';
+  offRoom=Room.watch(code,function(r){ if(!r||!r.mine){ if(role==='host'){ S.code=null; save(); room=null; stop(); role=''; show('vHome'); } return; } room=r; paintHost(); });
+  offEnt=Room.watchEntries(code,function(a){ entries=a; paintHost(); }); }
+function tally(){ var c=room.state.opts.map(function(){ return 0; }); entries.forEach(function(e){ if(e.r===room.state.round&&c[e.v]!==undefined) c[e.v]++; }); return c; }
+function bars(opts,c){ var tot=c.reduce(function(a,b){ return a+b; },0), mx=Math.max.apply(null,c);
+  return opts.map(function(t,i){ return '<div class="bar'+(c[i]===mx&&mx>0?' top1':'')+'"><span class="nm">'+esc(t)+'</span><span class="tr"><span class="fl" style="display:block;width:'+(tot?c[i]/tot*100:0)+'%"></span></span><span class="nn">'+c[i]+'표</span></div>'; }).join('')+'<div class="note" style="text-align:right">모두 '+tot+'표</div>'; }
+function paintHost(){ if(!room) return; var st=room.state, c=tally(), n=c.reduce(function(a,b){ return a+b; },0);
+  if(st.open){ if($('vRun').hidden){ show('vRun'); Room.qr($('qr'),Room.link(room.code)); } $('runQ').textContent=st.q; $('runCode').textContent=room.code; $('runCnt').textContent='투표한 사람 '+n+'명'; }
+  else { if($('vMake').hidden) show('vEnd'); $('endQ').textContent=st.q; $('endBars').innerHTML=bars(st.opts,st.result||c);
+    $('shareBtn').hidden=!!st.result; $('endMsg').textContent=st.result?'학생 화면에도 결과가 보여요.':'결과는 지금 이 화면에만 보여요.'; } }
+function finish(){ var st=JSON.parse(JSON.stringify(room.state)); st.open=false; Room.patch(room.code,st).catch(function(e){ $('runMsg').textContent=Room.why(e); }); }
+function share(){ var st=JSON.parse(JSON.stringify(room.state)); st.result=tally(); Room.patch(room.code,st).catch(function(e){ $('endMsg').textContent=Room.why(e); }); }
+function again(){ $('qIn').value=''; draft=['','']; $('makeMsg').textContent=''; show('vMake'); }
+function closeRoom(){ CC.ask('방을 닫을까요? 모인 표가 지워져요.','닫기',function(){ var code=room.code; stop(); role=''; room=null; entries=[]; S.code=null; save(); show('vHome'); Room.remove(code).catch(function(){}); }); }
+
+/* ---------- 학생 ---------- */
+function enter(){ var c=$('codeIn').value.replace(/\D/g,''); if(c.length!==5){ $('homeMsg').textContent='번호 다섯 자리를 넣어 주세요.'; return; } $('homeMsg').textContent='찾는 중…'; join(c); }
+function join(code){ stop(); role='stu'; var first=true;
+  offRoom=Room.watch(code,function(r){
+    if(!r){ if(first||role==='stu'){ stop(); role=''; room=null; show('vHome'); $('homeMsg').textContent=first?(Room.configured()?'그 번호의 방이 없어요. 번호를 다시 확인해 주세요.':'아직 준비 중이에요.'):'방이 닫혔어요.'; } first=false; return; }
+    if(first&&r.mine){ first=false; S.code=code; save(); host(code); return; }
+    first=false; room=r; paintStu(); }); }
+function myPick(){ var v=S.my[room.code+'_'+room.state.round]; return v===undefined?-1:v; }
+function paintStu(){ var st=room.state, mine=myPick(); show('vStu'); $('stuQ').textContent=st.q;
+  $('stuPick').innerHTML=st.opts.map(function(t,i){ return '<button aria-pressed="'+(mine===i)+'" '+(st.open?'onclick="pick('+i+')"':'disabled')+'>'+esc(t)+'</button>'; }).join('');
+  $('stuPick').hidden=!st.open&&!!st.result; $('stuBars').innerHTML=!st.open&&st.result?bars(st.opts,st.result):'';
+  var m=$('stuMsg'); m.className='msg'+(st.open&&mine>=0?' good':'');
+  m.textContent=st.open?(mine>=0?'✅ 투표했어요. 마감 전까지 바꿀 수 있어요.':'하나를 골라 눌러요.'):(st.result?'':'마감됐어요. 선생님 화면을 봐요.'); }
+function pick(i){ if(busy||!room.state.open) return; busy=true; var k=room.code+'_'+room.state.round, before=S.my[k]; S.my[k]=i; paintStu();
+  Room.submit(room.code,room.state.round,i).then(function(){ busy=false; var keep={}; keep[k]=i; S.my=keep; save(); CC.beep(700,.12,.1); },
+    function(e){ busy=false; if(before===undefined) delete S.my[k]; else S.my[k]=before; paintStu(); $('stuMsg').className='msg warn'; $('stuMsg').textContent=Room.why(e); }); }
+
+/* ---------- 시작 ---------- */
+(function(){ var r=(location.search.match(/[?&]r=(\d{5})\b/)||[])[1];
+  if(!Room.configured()){ show('vHome'); $('homeMsg').textContent='아직 준비 중이에요.'; return; }
+  if(r){ show('vHome'); $('homeMsg').textContent='들어가는 중…'; join(r); }
+  else if(S.code){ show('vHome'); $('homeMsg').textContent='내가 연 방을 찾는 중…';
+    Room.get(S.code).then(function(x){ $('homeMsg').textContent=''; if(x&&x.mine) host(S.code); else { S.code=null; save(); } }); }
+  else show('vHome');
+  $('codeIn').addEventListener('keydown',function(e){ if(e.key==='Enter') enter(); }); })();
+</script>
+<script src="zoom.js"></script>
+<script src="visit.js" async></script>
+</body></html>

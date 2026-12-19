@@ -1,0 +1,40 @@
+rules_version = '2';
+// 수업앱(class-apps) 전용. 방(무기명, 하루): rooms/{다섯 자리 번호}, rooms/{번호}/entries/{기기 표식}
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    match /rooms/{code} {
+      // 하루가 지난 방은 만든 기기만 읽는다(지우려고)
+      allow get: if signedIn() && (resource == null || resource.data.exp > request.time || resource.data.owner == request.auth.uid);
+      allow list: if signedIn() && resource.data.owner == request.auth.uid;
+      allow create: if signedIn() && code.matches('^[0-9]{5}$')
+        && request.resource.data.keys().hasOnly(['owner', 'app', 'state', 'at', 'exp'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.app is string && request.resource.data.app.size() <= 20
+        && request.resource.data.state is map
+        && request.resource.data.at == request.time
+        && request.resource.data.exp is timestamp
+        && request.resource.data.exp > request.time
+        && request.resource.data.exp <= request.time + duration.value(25, 'h');
+      allow update: if signedIn() && resource.data.owner == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])
+        && request.resource.data.state is map;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      match /entries/{who} {
+        function room() { return get(/databases/$(database)/documents/rooms/$(code)).data; }
+        // 넣은 것은 방을 만든 기기와 넣은 기기 자신만 본다
+        allow get: if signedIn() && (who == request.auth.uid || room().owner == request.auth.uid);
+        allow list, delete: if signedIn() && room().owner == request.auth.uid;
+        // 기기마다 하나. 방이 열려 있을 때만
+        allow create, update: if signedIn() && who == request.auth.uid
+          && room().exp > request.time && room().state.open == true
+          && request.resource.data.keys().hasOnly(['r', 'v', 'at'])
+          && request.resource.data.at == request.time
+          && request.resource.data.r is int
+          && (request.resource.data.v is int || (request.resource.data.v is string && request.resource.data.v.size() <= 300));
+      }
+    }
+  }
+}
