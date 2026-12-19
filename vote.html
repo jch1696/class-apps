@@ -125,6 +125,7 @@ function enter(){ var c=$('codeIn').value.replace(/\D/g,''); if(c.length!==5){ $
 function join(code){ stop(); role='stu'; var first=true;
   offRoom=Room.watch(code,function(r){
     if(!r){ if(first||role==='stu'){ stop(); role=''; room=null; show('vHome'); $('homeMsg').textContent=first?(Room.configured()?'그 번호의 방이 없어요. 번호를 다시 확인해 주세요.':'아직 준비 중이에요.'):'방이 닫혔어요.'; } first=false; return; }
+    if(r.app!=='vote'){ stop(); if(/^[a-z]+$/.test(r.app)) location.replace(r.app+'.html?r='+code); return; }   /* 다른 앱의 방이면 그 앱으로 */
     if(first&&r.mine){ first=false; S.code=code; save(); host(code); return; }
     first=false; room=r; paintStu(); }); }
 function myPick(){ var v=S.my[room.code+'_'+room.state.round]; return v===undefined?-1:v; }
