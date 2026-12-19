@@ -64,6 +64,10 @@ table.rc button{width:100%;min-height:42px;border:0;background:transparent;curso
 table.rc button.y{background:#DDF3E4;color:var(--ok)}table.rc button.a{background:#EDE7F3;color:#6B4E8A;font-size:16px}table.rc button.m{background:#FFE9E4}
 table.rc th button{font-size:17px}table.rc th button.off{background:#E5E0D8;color:var(--muted);text-decoration:line-through}
 select{font:inherit;font-weight:700;min-height:46px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);padding:6px 10px;max-width:100%}
+.jn{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:center}
+#qr{width:180px;height:180px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px}
+#qr svg{width:100%;height:100%;display:block}
+.rcode{font-family:var(--display);font-size:clamp(44px,10vw,72px);letter-spacing:.08em;line-height:1.1;color:var(--accent)}
 @media print{.byrole{columns:3}.pn h2{font-size:22px}}
 </style></head><body>
 <div class="wrap">
@@ -72,6 +76,8 @@ select{font:inherit;font-weight:700;min-height:46px;border:2px solid var(--line)
   <main id="main"></main>
 </div>
 <script src="cc.js"></script>
+<script src="room-config.js"></script>
+<script src="room.js"></script>
 <script>
 var KEY='ccRoles', $=CC.$, esc=CC.esc;
 /* [그림, 역할, 자리 수, 요일(월1~금5), 할 일] */
@@ -214,7 +220,41 @@ function rCheck(){ var h=running(), t=CC.today(); shown=t;
   var pc=tot?done/tot:0;
   $('main').innerHTML='<section class="pn">'+head+(on.length?'<span class="tree" aria-hidden="true">'+(pc>=1?'🌸':pc>=.6?'🌳':pc>=.25?'🌿':'🌱')+'</span><span class="pb"><i style="width:'+(pc*100)+'%"></i></span><span class="c">'+done+' / '+tot+'</span>':'')+'</div>'+
     (on.length?'<div class="cks">'+on.join('')+'</div>':'<div class="stage"><div class="who" style="font-size:38px">오늘은 쉬는 날이에요</div></div>')+
-    (on.length&&rest.length?'<div class="rest">오늘 쉬어요: '+rest.map(function(x){ return esc(x.name); }).join(', ')+'</div>':'')+'</section>'; }
+    (on.length&&rest.length?'<div class="rest">오늘 쉬어요: '+rest.map(function(x){ return esc(x.name); }).join(', ')+'</div>':'')+'</section>'+(on.length?rmBox():'');
+  if(rmOn()&&$('qr')) Room.qr($('qr'),Room.link(R.room.code)); }
+/* 각자 기기로 체크(room.js): 오늘 할 사람의 이름·역할로 하루짜리 방을 연다. 학생이 자기 이름을 누르면 이 화면에 체크된다 */
+var rmOff=null, rmMsg='';
+function rmOn(){ return !!(R.room&&R.room.date===CC.today()); }
+function rmBox(){ if(!Room.configured()) return '';
+  if(!rmOn()) return '<div class="line noprint"><button class="b" onclick="CC.pin(R.pin,rmStart)">📱 각자 기기로 체크</button><span class="note">'+(rmMsg||'번호와 QR이 나와요. 학생이 자기 기기에서 이름을 누르면 여기에 체크돼요.')+'</span></div>';
+  return '<section class="pn noprint"><div class="jn"><div id="qr"></div><div><div class="note">QR을 찍거나, 앱 모음의 「우리 반 투표」에서 번호를 넣고 자기 이름을 눌러요</div><div class="rcode">'+R.room.code+'</div><button class="b sm ghost" onclick="CC.pin(R.pin,rmStop)">각자 기기 체크 끝내기</button></div></div></section>'; }
+function rmState(h,t){ var o=[]; h.a.forEach(function(x,i){ if(h.off[t]||!due(h,t,i)||val(h,t,i)===2) return; o.push({i:i,e:x.e,n:x.name,t:x.t,s:inf(h,x.t).s||''}); }); return {date:t,opts:o,open:true,round:1}; }
+function rmStart(){ var h=running(), t=CC.today(); if(!h) return; var st=rmState(h,t); if(!st.opts.length) return; rmMsg='방을 여는 중…'; render();
+  Room.cleanup().then(function(){ return Room.create('roles',st); }).then(function(code){ R.room={code:code,date:t,set:[]}; save(); rmMsg=''; rmWatch(); render(); },function(e){ rmMsg=Room.why(e); render(); }); }
+function rmWatch(){ if(rmOff) rmOff(); rmOff=Room.watchEntries(R.room.code,rmApply); }
+/* 방에서 온 체크만 넣고 뺀다. 선생님 화면에서 직접 누른 체크는 건드리지 않는다 */
+function rmApply(a){ if(!rmOn()) return; var h=running(), t=CC.today(); if(!h) return; var now=[], old=R.room.set||[];
+  a.forEach(function(e){ if(typeof e.v==='number'&&h.a[e.v]&&now.indexOf(e.v)<0) now.push(e.v); });
+  old.forEach(function(i){ if(now.indexOf(i)<0&&val(h,t,i)===1) put(h,t,i,0); });
+  var kept=[]; now.forEach(function(i){ if(old.indexOf(i)>=0){ kept.push(i); return; } if(val(h,t,i)===0&&due(h,t,i)){ put(h,t,i,1); kept.push(i); } });
+  R.room.set=kept; save(); if(R.tab===3&&!document.querySelector('.mo')) render(); }
+function rmStop(){ var code=R.room.code; if(rmOff){ rmOff(); rmOff=null; } R.room=null; save(); Room.remove(code).catch(function(){}); render(); }
+function rmBoot(){ if(!R.room||!Room.configured()) return; if(!rmOn()){ var c=R.room.code; R.room=null; save(); Room.remove(c).catch(function(){}); return; }
+  var c0=R.room.code; Room.get(c0).then(function(x){ if(!R.room||R.room.code!==c0) return; if(x&&x.mine) rmWatch(); else { R.room=null; save(); if(R.tab===3) render(); } }); }
+/* 학생 화면: roles.html?r=번호 */
+var SR=null, sMine=null, sSeen=false, SK='ccRolesMy';
+function student(code){ $('steps').hidden=true; [].forEach.call(document.querySelectorAll('.top .b,.top .home'),function(x){ x.hidden=true; });
+  var o=CC.get(SK,null); if(o&&o.c===code) sMine=o.v; $('main').innerHTML='<section class="pn"><div class="stage"><div class="note">들어가는 중…</div></div></section>';
+  Room.watch(code,function(r){ if(r&&r.app!=='roles'){ if(/^[a-z]+$/.test(r.app)) location.replace(r.app+'.html?r='+code); return; } if(r) sSeen=true; SR=r; rStu(); }); }
+function rStu(msg){ if(document.querySelector('.mo')) return;
+  if(!SR){ $('main').innerHTML='<section class="pn"><div class="stage"><div class="who" style="font-size:38px">'+(sSeen?'오늘 체크가 끝났어요':'체크 방이 없어요')+'</div><div class="note">'+(sSeen?'':'번호를 다시 확인해요.')+'</div></div></section>'; return; }
+  var st=SR.state, me=st.opts.filter(function(x){ return x.i===sMine; })[0], head='<div class="ckh"><span class="d">'+md(st.date)+' '+WD.charAt(dow(st.date))+'요일</span></div>';
+  if(me) $('main').innerHTML='<section class="pn">'+head+'<div class="stage"><div class="who">✅ '+esc(me.n)+'</div><div class="reel"><span class="e">'+esc(me.e)+'</span><span>'+esc(me.t)+'</span></div><div class="note">오늘도 고마워요!</div><button class="b sm ghost" onclick="sMine=null;rStu()">잘못 눌렀어요</button></div></section>';
+  else $('main').innerHTML='<section class="pn">'+head+'<div class="note" style="margin-bottom:10px">'+(msg?esc(msg):'자기 이름을 눌러요.')+'</div><div class="cks">'+st.opts.map(function(x,k){ return '<button class="ck" onclick="sTap('+k+')"><span class="e">'+esc(x.e)+'</span><span class="n">'+esc(x.n)+'</span><span class="t">'+esc(x.t)+'</span></button>'; }).join('')+'</div></section>'; }
+function sTap(k){ var x=SR.state.opts[k], code=SR.code, st=(x.s||'').split(',').map(function(q){ return q.trim(); }).filter(Boolean);
+  var m=CC.modal('<h2>'+esc(x.e)+' '+esc(x.n)+' · '+esc(x.t)+'</h2>'+(st.length?'<ol class="todo">'+st.map(function(q,j){ return '<li><b>'+(j+1)+'</b>'+esc(q)+'</li>'; }).join('')+'</ol>':'')+'<div class="line end"><button class="b ghost" id="ckNo">닫기</button><button class="b grn big" id="ckOk">했어요 ✔</button></div>');
+  m.querySelector('#ckNo').onclick=m.close;
+  m.querySelector('#ckOk').onclick=function(){ this.disabled=true; Room.submit(code,1,x.i).then(function(){ sMine=x.i; CC.set(SK,{c:code,v:x.i}); m.close(); CC.beep(660,.15); setTimeout(function(){ CC.beep(880,.25); },130); rStu(); },function(e){ m.close(); rStu(Room.why(e)); }); }; }
 function tapCk(i){ var h=running(), t=CC.today(); if(!h||t!==shown){ render(); return; } var x=h.a[i], v=val(h,t,i), st=(inf(h,x.t).s||'').split(',').map(function(q){ return q.trim(); }).filter(Boolean);
   var m=CC.modal('<h2>'+esc(x.e)+' '+esc(x.name)+' · '+esc(x.t)+'</h2>'+(st.length?'<ol class="todo">'+st.map(function(q,k){ return '<li><b>'+(k+1)+'</b>'+esc(q)+'</li>'; }).join('')+'</ol>':'')+
     '<div class="line end"><button class="b ghost" id="ckNo">닫기</button>'+(v===1?'<button class="b" id="ckOk">체크 지우기</button>':'<button class="b grn big" id="ckOk">했어요 ✔</button>')+'</div>');
@@ -246,10 +286,10 @@ function csv(){ var a=document.createElement('a'), u=URL.createObjectURL(new Blo
 function setPin(){ var m=CC.modal('<h2>🔒 선생님 번호</h2><div class="note">정하면 체크 말고 다른 곳이 잠겨요. 비우면 안 잠겨요. 잊지 않게 적어 두세요.</div><input type="text" inputmode="numeric" maxlength="8" id="pnIn" autocomplete="off" aria-label="선생님 번호" value="'+esc(R.pin||'')+'"><div class="line end"><button class="b ghost" id="pnNo">닫기</button><button class="b pri" id="pnOk">저장</button></div>');
   m.querySelector('#pnNo').onclick=m.close; m.querySelector('#pnOk').onclick=function(){ R.pin=m.querySelector('#pnIn').value.trim(); open=true; save(); m.close(); render(); }; }
 /* 태블릿을 켜 둔 채 날이 바뀌면 새로 그린다 */
-function newDay(){ if(R.tab===3&&shown&&shown!==CC.today()){ [].forEach.call(document.querySelectorAll('.mo'),function(m){ m.remove(); }); render(); } }
+function newDay(){ if(SCODE) return; if(R.room&&!rmOn()) rmBoot(); if(R.tab===3&&shown&&shown!==CC.today()){ [].forEach.call(document.querySelectorAll('.mo'),function(m){ m.remove(); }); render(); } }
 setInterval(newDay,60000); document.addEventListener('visibilitychange',newDay);
-if(R.pin||running()) R.tab=3;
-render();
+var SCODE=(location.search.match(/[?&]r=(\d{5})\b/)||[])[1];
+if(SCODE) student(SCODE); else { if(R.pin||running()) R.tab=3; render(); rmBoot(); }
 </script>
 <script src="zoom.js"></script>
 <script src="visit.js" async></script>
