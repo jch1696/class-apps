@@ -41,8 +41,11 @@
 .tie{text-align:center;font-family:var(--display);font-size:24px;background:#E8F0FC;border:3px solid var(--blue);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:10px;align-items:center}
 .cf{position:fixed;top:-40px;font-size:30px;pointer-events:none;z-index:8000;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
-.how{display:inline-flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;overflow:hidden}
-.how button{font-size:18px;border:0;background:#fff;padding:8px 14px;cursor:pointer;color:var(--ink);min-height:46px}
+.how{display:flex;align-self:flex-start;max-width:100%;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.how button{flex:1 1 auto;white-space:nowrap;font-family:var(--display);font-size:17px;border:0;border-left:2px solid var(--line);background:#fff;padding:8px 16px;cursor:pointer;color:var(--ink);min-height:46px}
+.how button:first-child{border-left:0}
+@media (min-width:620px){.fld.wide{grid-column:span 2}}
+@media (max-width:420px){.how button{font-size:15px;padding:8px 9px}}
 .how button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .jn{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:center}
 #qr{width:210px;height:210px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px}
@@ -87,8 +90,8 @@ function rSet(){
     '<div class="fld">뽑는 사람 수<span class="num"><button onclick="stp(\'seats\',-1)" aria-label="줄이기">−</button><b id="vSeats">'+E.seats+'</b><button onclick="stp(\'seats\',1)" aria-label="늘리기">+</button></span></div>'+
     '<div class="fld">투표하는 사람 수<span class="num"><button onclick="stp(\'n\',-1)" aria-label="줄이기">−</button><b id="vN">'+E.n+'</b><button onclick="stp(\'n\',1)" aria-label="늘리기">+</button></span></div>'+
     '<label class="fld">🔒 선생님 번호 (없어도 돼요)<input type="password" inputmode="numeric" id="ePin" maxlength="8" autocomplete="off" value="'+esc(E.pin)+'" style="width:150px"></label>'+
-    '<div class="fld">투표 방법<span class="how"><button aria-pressed="'+(E.how==='pass')+'" onclick="setHow(\'pass\')">한 기기를 돌려 가며</button><button aria-pressed="'+(E.how==='each')+'" onclick="setHow(\'each\')">각자 기기로</button></span></div>'+
-    (E.how==='each'?'<div class="fld">투표권 번호<span class="how"><button aria-pressed="'+!E.tix+'" onclick="setTix(false)">안 씀</button><button aria-pressed="'+!!E.tix+'" onclick="setTix(true)">씀 (한 사람 한 표)</button></span></div>':'')+
+    '<div class="fld wide">투표 방법<span class="how"><button aria-pressed="'+(E.how==='pass')+'" onclick="setHow(\'pass\')">한 기기를 돌려 가며</button><button aria-pressed="'+(E.how==='each')+'" onclick="setHow(\'each\')">각자 기기로</button></span></div>'+
+    (E.how==='each'?'<div class="fld wide">투표권 번호<span class="how"><button aria-pressed="'+!E.tix+'" onclick="setTix(false)">안 씀</button><button aria-pressed="'+!!E.tix+'" onclick="setTix(true)">씀 (한 사람 한 표)</button></span></div>':'')+
     '</div><div class="note" id="howNote">'+(E.how==='each'?'투표를 시작하면 번호와 QR이 나와요. 학생은 자기 기기로 들어와 투표해요. 이름은 남지 않아요.'+(E.tix?' 투표권 번호를 쓰면, 사람 수만큼 나오는 번호 쪽지를 인쇄해 한 장씩 나눠 줘요. 쪽지 한 장으로 한 번만 투표할 수 있어요.':''):'')+'</div></section>'+
     '<section class="pn"><h2>후보</h2><div id="cdList"></div><div class="line"><button class="b" onclick="addCand()">＋ 후보 추가</button><span class="note">후보가 한 명이면 찬성, 반대로 물어요.</span></div></section>'+
     '<div class="line mid"><button class="b pri big" onclick="startVote()">투표 시작 ▶</button></div>';
