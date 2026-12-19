@@ -27,17 +27,17 @@ var Room=(function(){
     return one(); }); }
   function get(code){ return ready().then(function(){ return ref(code).get(); }).then(shape,function(){ return null; }); }
   /* 방이 바뀔 때마다 cb(방 또는 null). 돌려주는 함수를 부르면 그만 본다 */
-  function watch(code,cb){ var off=function(){}, dead=false;
-    ready().then(function(){ if(dead) return; off=ref(code).onSnapshot(function(s){ cb(shape(s)); },function(){ cb(null); }); },function(){ cb(null); });
-    return function(){ dead=true; off(); }; }
+  /* 지켜보는 연결은 가끔 처음에 「권한 없음」으로 끊긴다(한 번 읽기는 되는데도). 그래서 끊기면 몇 번 다시 잇고, 그래도 안 될 때만 fail을 부른다 */
+  function listen(make,fail){ var off=function(){}, dead=false, tries=0;
+    function go(){ if(dead) return; off=make(function(){ tries=0; },function(){ if(dead) return; if(++tries<=5) setTimeout(go,400*tries); else fail(); }); }
+    ready().then(go,fail); return function(){ dead=true; off(); }; }
+  function watch(code,cb){ return listen(function(ok,no){ return ref(code).onSnapshot(function(s){ ok(); cb(shape(s)); },no); },function(){ cb(null); }); }
   function patch(code,state){ return ready().then(function(){ return ref(code).update({state:state}); }); }
   /* 내 것 넣기. 기기마다 하나라서 다시 넣으면 바뀐다 */
   function submit(code,round,value){ return ready().then(function(){ return ref(code).collection('entries').doc(me).set({r:round,v:value,at:now()}); }); }
   function mine(code){ return ready().then(function(){ return ref(code).collection('entries').doc(me).get(); }).then(function(s){ return s.exists?s.data():null; },function(){ return null; }); }
   /* 모인 것 보기(방을 만든 기기만) */
-  function watchEntries(code,cb){ var off=function(){}, dead=false;
-    ready().then(function(){ if(dead) return; off=ref(code).collection('entries').onSnapshot(function(q){ var a=[]; q.forEach(function(d){ var x=d.data(); a.push({id:d.id,r:x.r,v:x.v}); }); cb(a); },function(){ cb([]); }); });
-    return function(){ dead=true; off(); }; }
+  function watchEntries(code,cb){ return listen(function(ok,no){ return ref(code).collection('entries').onSnapshot(function(q){ ok(); var a=[]; q.forEach(function(d){ var x=d.data(); a.push({id:d.id,r:x.r,v:x.v}); }); cb(a); },no); },function(){}); }
   function wipe(code){ return ref(code).collection('entries').get().then(function(q){ var b=db.batch(), n=0; q.forEach(function(d){ b.delete(d.ref); n++; }); return n?b.commit():null; }); }
   function remove(code){ return ready().then(function(){ return wipe(code); }).then(function(){ return ref(code).delete(); }); }
   /* 내가 만든 방 가운데 하루가 지난 것을 지운다 */
