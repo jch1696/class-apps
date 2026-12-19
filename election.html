@@ -48,6 +48,12 @@
 #qr{width:210px;height:210px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px}
 #qr svg{width:100%;height:100%;display:block}
 .rcode{font-family:var(--display);font-size:clamp(48px,11vw,84px);letter-spacing:.08em;line-height:1.1;color:var(--accent)}
+.tk{font-family:var(--display);font-size:34px;letter-spacing:.2em;text-transform:uppercase;width:7em;text-align:center}
+#slipSheet{display:none}
+.tklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;font-family:var(--display);font-size:22px;letter-spacing:.1em;text-align:center;max-height:46vh;overflow:auto}
+.tklist span{border:2px solid var(--line);border-radius:10px;padding:6px 2px;background:#fff}
+@media print{ body.pslips>*{display:none!important} body.pslips #slipSheet{display:grid!important;grid-template-columns:repeat(4,1fr)}
+  #slipSheet div{border:1px dashed #888;padding:14px 4px;text-align:center;break-inside:avoid;font-family:var(--display)} #slipSheet small{display:block;font-size:11px;color:#555;font-family:var(--body)} #slipSheet b{display:block;font-size:26px;letter-spacing:.2em;font-weight:400;margin-top:6px} }
 </style></head><body>
 <div class="wrap">
   <div class="top"><h1>🗳 학급임원 선거</h1><a class="home noprint" href="./">← 앱 모음</a></div>
@@ -59,7 +65,7 @@
 <script src="room.js"></script>
 <script>
 var KEY='ccElection', $=CC.$, esc=CC.esc;
-function fresh(){ return {title:'',seats:1,n:CC.roster().length||20,cands:[{name:'',pledge:''},{name:'',pledge:''}],pin:'',phase:'set',ballots:[],opened:0,round:1,elected:[],how:'pass',code:null,rr:0}; }
+function fresh(){ return {title:'',seats:1,n:CC.roster().length||20,cands:[{name:'',pledge:''},{name:'',pledge:''}],pin:'',phase:'set',ballots:[],opened:0,round:1,elected:[],how:'pass',code:null,rr:0,tix:false,tickets:[]}; }
 var E=CC.get(KEY,null); if(!E||!E.cands) E=fresh(); if(E.how!=='each') E.how='pass'; if(!E.rr) E.rr=0;
 var booth='wait', sel=null, auto=null, lastHit=-2;
 function save(){ CC.set(KEY,E); }
@@ -82,7 +88,8 @@ function rSet(){
     '<div class="fld">투표하는 사람 수<span class="num"><button onclick="stp(\'n\',-1)" aria-label="줄이기">−</button><b id="vN">'+E.n+'</b><button onclick="stp(\'n\',1)" aria-label="늘리기">+</button></span></div>'+
     '<label class="fld">🔒 선생님 번호 (없어도 돼요)<input type="password" inputmode="numeric" id="ePin" maxlength="8" autocomplete="off" value="'+esc(E.pin)+'" style="width:150px"></label>'+
     '<div class="fld">투표 방법<span class="how"><button aria-pressed="'+(E.how==='pass')+'" onclick="setHow(\'pass\')">한 기기를 돌려 가며</button><button aria-pressed="'+(E.how==='each')+'" onclick="setHow(\'each\')">각자 기기로</button></span></div>'+
-    '</div><div class="note" id="howNote">'+(E.how==='each'?'투표를 시작하면 번호와 QR이 나와요. 학생은 자기 기기로 들어와 투표해요. 이름은 남지 않아요.':'')+'</div></section>'+
+    (E.how==='each'?'<div class="fld">투표권 번호<span class="how"><button aria-pressed="'+!E.tix+'" onclick="setTix(false)">안 씀</button><button aria-pressed="'+!!E.tix+'" onclick="setTix(true)">씀 (한 사람 한 표)</button></span></div>':'')+
+    '</div><div class="note" id="howNote">'+(E.how==='each'?'투표를 시작하면 번호와 QR이 나와요. 학생은 자기 기기로 들어와 투표해요. 이름은 남지 않아요.'+(E.tix?' 투표권 번호를 쓰면, 사람 수만큼 나오는 번호 쪽지를 인쇄해 한 장씩 나눠 줘요. 쪽지 한 장으로 한 번만 투표할 수 있어요.':''):'')+'</div></section>'+
     '<section class="pn"><h2>후보</h2><div id="cdList"></div><div class="line"><button class="b" onclick="addCand()">＋ 후보 추가</button><span class="note">후보가 한 명이면 찬성, 반대로 물어요.</span></div></section>'+
     '<div class="line mid"><button class="b pri big" onclick="startVote()">투표 시작 ▶</button></div>';
   $('eTitle').oninput=function(){ E.title=this.value; save(); };
@@ -98,6 +105,7 @@ function rCands(){
     '<datalist id="rosterDl">'+names.map(function(n){ return '<option value="'+esc(n)+'">'; }).join('')+'</datalist>';
 }
 function setHow(v){ E.how=v; save(); rSet(); }
+function setTix(v){ E.tix=v; save(); rSet(); }
 function addCand(){ if(E.cands.length>=10) return; E.cands.push({name:'',pledge:''}); save(); rCands(); }
 function delCand(i){ if(E.cands.length<=1) return; E.cands.splice(i,1); save(); rCands(); }
 function stp(k,d){ var lim=k==='seats'?[1,5]:[2,40]; E[k]=Math.max(lim[0],Math.min(lim[1],E[k]+d)); save(); $(k==='seats'?'vSeats':'vN').textContent=E[k]; }
@@ -106,7 +114,7 @@ function startVote(){
   if(!cs.length){ CC.modal('<h2>후보 이름을 적어 주세요.</h2><div class="line end"><button class="b pri" onclick="this.closest(\'.mo\').remove()">확인</button></div>'); return; }
   cs.forEach(function(c,i){ c.name=c.name.trim(); c.no=i+1; });
   E.cands=cs; if(cs.length>1&&E.seats>=cs.length) E.seats=cs.length-1; if(cs.length===1) E.seats=1;
-  E.phase='vote'; E.ballots=[]; E.opened=0; E.round=1; E.elected=[]; booth='wait'; sel=null; save(); render();
+  E.phase='vote'; E.ballots=[]; E.opened=0; E.round=1; E.elected=[]; booth='wait'; sel=null; E.tickets=[]; save(); render();
   if(E.how==='each') openRoom();
 }
 
@@ -140,21 +148,28 @@ function resetAll(){ CC.pin(E.pin,function(){ CC.ask('선거를 처음부터 다
 
 /* ②-2 각자 기기로: 방을 열고(room.js) 번호·QR을 보여 준다. 표는 이름 없이 모이고, 끝내면 이 기기로 가져와 지금처럼 개표한다 */
 var ents=[], offEnt=null, roomMsg='';
-function roomState(open){ return {title:E.title||'학급임원 선거',opts:opts().map(function(c){ return {no:String(c.no),name:c.name,pledge:c.pledge||''}; }),open:open,round:E.rr,again:E.round>1}; }
-function cast2(){ var n=opts().length; return ents.filter(function(e){ return e.r===E.rr&&typeof e.v==='number'&&e.v>=-1&&e.v<n; }).map(function(e){ return e.v; }); }
+function roomState(open){ return {title:E.title||'학급임원 선거',opts:opts().map(function(c){ return {no:String(c.no),name:c.name,pledge:c.pledge||''}; }),open:open,round:E.rr,again:E.round>1,tix:!!E.tix}; }
+function makeTickets(n){ var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o=[]; while(o.length<n){ var t=''; for(var i=0;i<4;i++) t+=A[Math.floor(Math.random()*A.length)]; if(o.indexOf(t)<0) o.push(t); } return o; }
+function cast2(){ var n=opts().length; return ents.filter(function(e){ return e.r===E.rr&&typeof e.v==='number'&&e.v>=-1&&e.v<n&&(!E.tix||(E.tickets.indexOf(e.id.split('-')[0])>=0&&e.id.split('-')[1]===String(E.rr))); }).map(function(e){ return e.v; }); }
 function stopRoom(){ if(offEnt){ offEnt(); offEnt=null; } }
 function openRoom(){ stopRoom(); ents=[]; E.rr=(E.rr||0)+1; save(); roomMsg='방을 여는 중…'; rVoteEach();
   var p=E.code?Room.get(E.code).then(function(r){ return r&&r.mine?Room.patch(E.code,roomState(true)).then(function(){ return E.code; }):Room.create('election',roomState(true)); })
               :Room.cleanup().then(function(){ return Room.create('election',roomState(true)); });
-  p.then(function(code){ E.code=code; save(); roomMsg=''; hostRoom(); },function(e){ roomMsg=Room.why(e)+' <button class="b sm" onclick="E.rr--;openRoom()">다시 열기</button>'; rVoteEach(); }); }
+  p.then(function(code){ E.code=code; save(); if(!E.tix) return; if(E.tickets.length!==E.n) E.tickets=makeTickets(E.n); save(); return Room.setTickets(code,E.tickets); })
+   .then(function(){ roomMsg=''; hostRoom(); },function(e){ roomMsg=Room.why(e)+' <button class="b sm" onclick="E.rr--;openRoom()">다시 열기</button>'; rVoteEach(); }); }
 function hostRoom(){ stopRoom(); rVoteEach(); offEnt=Room.watchEntries(E.code,function(a){ ents=a; if(E.phase==='vote'&&E.how==='each') rVoteEach(); }); }
 function rVoteEach(){ var done=cast2().length;
   if(!$('eachBox')){ $('main').innerHTML='<section class="pn"><div class="booth" id="eachBox"><div class="prog">'+esc(E.title||'학급임원 선거')+(E.round>1?' · 다시 투표':'')+'</div>'+
     '<div class="jn"><div id="qr"></div><div><div class="note">QR을 찍거나, 앱 모음의 「우리 반 투표」에서 번호를 넣어요</div><div class="rcode" id="eCode"></div></div></div>'+
     '<div class="cnt" id="eCnt"></div><div class="pbar"><i id="eBar"></i></div><div class="note" id="eMsg"></div>'+
-    '<button class="b pri big" onclick="closeVote()">투표 끝내고 개표하기 🔒</button></div></section><div class="teach"><button class="b sm ghost" onclick="resetAll()">🔒 처음으로</button></div>'; }
+    '<div class="line mid">'+(E.tix?'<button class="b" onclick="showTickets()">🎫 투표권 번호 쪽지</button>':'')+'<button class="b pri big" onclick="closeVote()">투표 끝내고 개표하기 🔒</button></div></div></section><div class="teach"><button class="b sm ghost" onclick="resetAll()">🔒 처음으로</button></div>'; }
   if(E.code&&!roomMsg&&$('eCode').textContent!==E.code){ $('eCode').textContent=E.code; Room.qr($('qr'),Room.link(E.code)); }
   $('eCnt').innerHTML='투표한 사람 <b>'+done+'</b> / '+E.n+'명'; $('eBar').style.width=Math.min(100,done/E.n*100)+'%'; $('eMsg').innerHTML=roomMsg; }
+
+function showTickets(){ CC.pin(E.pin,function(){ var m=CC.modal('<h2>🎫 투표권 번호 쪽지 ('+E.tickets.length+'장)</h2><div class="note">인쇄해서 잘라 한 장씩 나눠 줘요. 누가 어떤 번호를 받았는지는 적지 않아요. 학생이 이 화면을 보지 않게 해 주세요.</div><div class="tklist">'+E.tickets.map(function(t){ return '<span>'+t+'</span>'; }).join('')+'</div><div class="line end"><button class="b ghost" id="tkNo">닫기</button><button class="b pri" id="tkPr">🖨 인쇄</button></div>');
+  m.querySelector('#tkNo').onclick=m.close; m.querySelector('#tkPr').onclick=function(){ var d=$('slipSheet'); if(!d){ d=document.createElement('div'); d.id='slipSheet'; document.body.appendChild(d); }
+    d.innerHTML=E.tickets.map(function(t){ return '<div><small>'+esc(E.title||'학급임원 선거')+' 투표권</small><b>'+t+'</b></div>'; }).join(''); document.body.classList.add('pslips'); window.print(); }; }); }
+window.addEventListener('afterprint',function(){ document.body.classList.remove('pslips'); });
 
 /* 학생 화면: election.html?r=번호 */
 var SR=null, sSel=null, sBusy=false, MYKEY='ccElectionMy';
@@ -162,7 +177,7 @@ function student(code){ $('steps').hidden=true; document.querySelector('.home').
   var first=true; Room.watch(code,function(r){
     if(r&&r.app!=='election'){ location.replace('vote.html?r='+code); return; }
     if(r&&r.mine&&first){ location.replace('election.html'); return; }
-    first=false; var was=SR; SR=r; if(r&&(!was||was.state.round!==r.state.round)){ sSel=null; Room.mine(code).then(function(m){ if(m&&SR&&m.r===SR.state.round){ CC.set(MYKEY,code+'_'+m.r); rStu(); } }); }
+    first=false; var was=SR; SR=r; if(r&&(!was||was.state.round!==r.state.round)){ sSel=null; if(!r.state.tix) Room.mine(code).then(function(m){ if(m&&SR&&m.r===SR.state.round){ CC.set(MYKEY,code+'_'+m.r); rStu(); } }); }
     rStu(); }); }
 function sDone(){ return CC.get(MYKEY,'')===SR.code+'_'+SR.state.round; }
 function rStu(){ var h='<section class="pn"><div class="booth">';
@@ -171,11 +186,16 @@ function rStu(){ var h='<section class="pn"><div class="booth">';
     if(!st.open) h+='<div class="cnt">투표가 끝났어요</div><div class="prog">선생님 화면에서 개표를 봐요</div>';
     else if(sDone()) h+='<div class="cnt">✅ 투표 끝!</div><div class="prog">선생님 화면을 봐요</div>';
     else h+='<div class="prog">한 명만 골라요</div><div class="cands">'+st.opts.map(function(c,i){ return '<button class="cand" aria-pressed="'+(sSel===i)+'" onclick="sPick('+i+')"><span class="no">'+esc(c.no)+'</span><span class="nm">'+esc(c.name)+'</span>'+(c.pledge?'<span class="pl">'+esc(c.pledge)+'</span>':'')+'</button>'; }).join('')+'</div>'+
-      '<div class="note" id="sMsg"></div><div class="line mid"><button class="b ghost" onclick="sCast(-1)">기권</button><button class="b pri big" onclick="sCast(sSel)"'+(sSel==null?' disabled':'')+'>투표함에 넣기 🗳</button></div><div class="note">넣은 뒤에는 바꿀 수 없어요. 이름은 남지 않아요.</div>'; }
+      (st.tix?'<label class="fld" style="align-items:center">🎫 쪽지에 적힌 투표권 번호<input class="tk" id="sTk" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(sTk())+'" oninput="CC.set(TKKEY,{c:SR.code,t:this.value})"></label>':'')+
+      '<div class="note" id="sMsg" style="color:#C2372D"></div><div class="line mid"><button class="b ghost" onclick="sCast(-1)">기권</button><button class="b pri big" onclick="sCast(sSel)"'+(sSel==null?' disabled':'')+'>투표함에 넣기 🗳</button></div><div class="note">넣은 뒤에는 바꿀 수 없어요. 이름은 남지 않아요.</div>'; }
   $('main').innerHTML=h+'</div></section>'; }
+var TKKEY='ccElectionTk';
+function sTk(){ var x=CC.get(TKKEY,null); return x&&SR&&x.c===SR.code?String(x.t||'').toUpperCase().replace(/[^A-Z0-9]/g,''):''; }
 function sPick(i){ sSel=i; rStu(); }
 function sCast(v){ if(v==null||sBusy||!SR||sDone()) return; sBusy=true; var code=SR.code, rd=SR.state.round;
-  Room.submit(code,rd,v).then(function(){ sBusy=false; CC.set(MYKEY,code+'_'+rd); CC.beep(880,.18); rStu(); },function(e){ sBusy=false; var m=$('sMsg'); if(m) m.textContent=Room.why(e); }); }
+  var tix=SR.state.tix, t=tix?sTk():''; if(tix&&t.length!==4){ sBusy=false; $('sMsg').textContent='쪽지에 적힌 투표권 번호 네 글자를 넣어 주세요.'; return; }
+  (tix?Room.submitAs(code,rd,v,t):Room.submit(code,rd,v)).then(function(){ sBusy=false; CC.set(MYKEY,code+'_'+rd); CC.beep(880,.18); rStu(); },
+    function(e){ sBusy=false; var m=$('sMsg'); if(m) m.textContent=tix&&/permission/i.test(e&&(e.code||e.message)||'')?'번호가 틀렸거나 이미 쓴 번호예요.':Room.why(e); }); }
 
 /* ③ 개표 */
 function tally(){ var o=opts(), t=o.map(function(){ return 0; }), ab=0; E.ballots.slice(0,E.opened).forEach(function(v){ if(v<0) ab++; else t[v]++; }); return {t:t,ab:ab}; }

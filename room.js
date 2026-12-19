@@ -35,11 +35,14 @@ var Room=(function(){
   function patch(code,state){ return ready().then(function(){ return ref(code).update({state:state}); }); }
   /* 내 것 넣기. 기기마다 하나라서 다시 넣으면 바뀐다 */
   function submit(code,round,value){ return ready().then(function(){ return ref(code).collection('entries').doc(me).set({r:round,v:value,at:now()}); }); }
+  /* 투표권 번호로 넣기: 번호마다 회차마다 한 번뿐이고, 넣은 뒤에는 못 바꾼다. 번호 목록은 방을 만든 기기만 읽는다 */
+  function submitAs(code,round,value,ticket){ return ready().then(function(){ return ref(code).collection('entries').doc(ticket+'-'+round).set({r:round,v:value,at:now()}); }); }
+  function setTickets(code,list){ return ready().then(function(){ return ref(code).collection('secret').doc('tix').set({list:list}); }); }
   function mine(code){ return ready().then(function(){ return ref(code).collection('entries').doc(me).get(); }).then(function(s){ return s.exists?s.data():null; },function(){ return null; }); }
   /* 모인 것 보기(방을 만든 기기만) */
   function watchEntries(code,cb){ return listen(function(ok,no){ return ref(code).collection('entries').onSnapshot(function(q){ ok(); var a=[]; q.forEach(function(d){ var x=d.data(); a.push({id:d.id,r:x.r,v:x.v}); }); cb(a); },no); },function(){}); }
   function wipe(code){ return ref(code).collection('entries').get().then(function(q){ var b=db.batch(), n=0; q.forEach(function(d){ b.delete(d.ref); n++; }); return n?b.commit():null; }); }
-  function remove(code){ return ready().then(function(){ return wipe(code); }).then(function(){ return ref(code).delete(); }); }
+  function remove(code){ return ready().then(function(){ return wipe(code); }).then(function(){ return ref(code).collection('secret').doc('tix').delete().catch(function(){}); }).then(function(){ return ref(code).delete(); }); }
   /* 내가 만든 방 가운데 하루가 지난 것을 지운다 */
   function cleanup(){ return ready().then(function(){ return db.collection('rooms').where('owner','==',me).get(); }).then(function(q){ var old=[];
       q.forEach(function(d){ var e=d.data().exp; if(e&&e.toMillis()<Date.now()) old.push(d.id); });
@@ -49,5 +52,5 @@ var Room=(function(){
   function qr(el,text){ var p=window.qrcode?Promise.resolve():load('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
     return p.then(function(){ var q=qrcode(0,'M'); q.addData(text); q.make(); el.innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true}); },function(){ el.textContent=''; }); }
   function why(e){ var m=e&&(e.code||e.message)||''; return m==='noconfig'?'아직 준비 중이에요.':m==='net'||/unavailable|network/i.test(m)?'인터넷 연결을 확인해 주세요.':/permission/i.test(m)?'지금은 할 수 없어요. (마감됐거나 방이 닫혔어요)':'잘 안 됐어요. 다시 해 보세요.'; }
-  return {configured:configured,ready:ready,create:create,get:get,watch:watch,patch:patch,submit:submit,mine:mine,watchEntries:watchEntries,wipe:function(c){ return ready().then(function(){ return wipe(c); }); },remove:remove,cleanup:cleanup,link:link,qr:qr,why:why,uid:function(){ return me; }};
+  return {configured:configured,ready:ready,create:create,get:get,watch:watch,patch:patch,submit:submit,submitAs:submitAs,setTickets:setTickets,mine:mine,watchEntries:watchEntries,wipe:function(c){ return ready().then(function(){ return wipe(c); }); },remove:remove,cleanup:cleanup,link:link,qr:qr,why:why,uid:function(){ return me; }};
 })();

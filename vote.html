@@ -134,9 +134,10 @@ function paintStu(){ var st=room.state, mine=myPick(); show('vStu'); $('stuQ').t
   $('stuPick').hidden=!st.open&&!!st.result; $('stuBars').innerHTML=!st.open&&st.result?bars(st.opts,st.result):'';
   var m=$('stuMsg'); m.className='msg'+(st.open&&mine>=0?' good':'');
   m.textContent=st.open?(mine>=0?'✅ 투표했어요. 마감 전까지 바꿀 수 있어요.':'하나를 골라 눌러요.'):(st.result?'':'마감됐어요. 선생님 화면을 봐요.'); }
-function pick(i){ if(busy||!room.state.open) return; busy=true; var k=room.code+'_'+room.state.round, before=S.my[k]; S.my[k]=i; paintStu();
-  Room.submit(room.code,room.state.round,i).then(function(){ busy=false; var keep={}; keep[k]=i; S.my=keep; save(); CC.beep(700,.12,.1); },
-    function(e){ busy=false; if(before===undefined) delete S.my[k]; else S.my[k]=before; paintStu(); $('stuMsg').className='msg warn'; $('stuMsg').textContent=Room.why(e); }); }
+var pend=null;   /* 보내는 중에 또 누르면 기억했다가 이어서 보낸다 */
+function pick(i){ if(!room.state.open) return; if(busy){ pend=i; return; } busy=true; var k=room.code+'_'+room.state.round, before=S.my[k]; S.my[k]=i; paintStu();
+  Room.submit(room.code,room.state.round,i).then(function(){ busy=false; var keep={}; keep[k]=i; S.my=keep; save(); CC.beep(700,.12,.1); if(pend!==null){ var n=pend; pend=null; if(n!==i&&room&&room.state.open) pick(n); } },
+    function(e){ busy=false; pend=null; if(before===undefined) delete S.my[k]; else S.my[k]=before; paintStu(); $('stuMsg').className='msg warn'; $('stuMsg').textContent=Room.why(e); }); }
 
 /* ---------- 시작 ---------- */
 (function(){ var r=(location.search.match(/[?&]r=(\d{5})\b/)||[])[1];
