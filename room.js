@@ -12,8 +12,11 @@ var Room=(function(){
   function ready(){ if(pReady) return pReady; if(!configured()) return Promise.reject(new Error('noconfig'));
     pReady=load(BASE+'firebase-app-compat.js')
       .then(function(){ return Promise.all([load(BASE+'firebase-auth-compat.js'),load(BASE+'firebase-firestore-compat.js')]); })
-      .then(function(){ firebase.initializeApp(window.CC_FIREBASE); db=firebase.firestore(); return firebase.auth().signInAnonymously(); })
-      .then(function(c){ me=c.user.uid; return me; });
+      .then(function(){ firebase.initializeApp(window.CC_FIREBASE); db=firebase.firestore();
+        /* 구글로 로그인해 둔 선생님 기기(klass.js)는 그 계정을 그대로 쓴다. 아니면 이름 없는 로그인 */
+        return new Promise(function(ok){ var off=firebase.auth().onAuthStateChanged(function(u){ off(); ok(u); }); }); })
+      .then(function(u){ return u||firebase.auth().signInAnonymously().then(function(c){ return c.user; }); })
+      .then(function(u){ me=u.uid; firebase.auth().onAuthStateChanged(function(x){ if(x) me=x.uid; }); return me; });
     pReady.catch(function(){ pReady=null; }); return pReady; }
   function ref(code){ return db.collection('rooms').doc(String(code)); }
   function now(){ return firebase.firestore.FieldValue.serverTimestamp(); }

@@ -40,6 +40,13 @@ table.mn th,table.mn td{border:1.5px solid var(--line);padding:8px 10px;text-ali
 table.mn th{background:var(--surface2);width:110px;white-space:nowrap}
 .old{display:flex;align-items:center;gap:8px;margin-top:6px}
 .old button.lk{flex:1;text-align:left;font-size:17px;background:#fff;border:2px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;color:var(--ink)}
+.chk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:2px dashed var(--line)}
+.chk:first-of-type{border-top:0}
+.chk .tx{flex:1 1 220px;font-family:var(--display);font-size:20px}
+.chk .seg button{font-size:16px}
+.cloud{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#allSheet{display:none}
+@media print{ body.pall>*{display:none!important} body.pall #allSheet{display:block!important} #allSheet .one{break-inside:avoid;margin-bottom:18px} #allSheet h1{font-size:22px;margin:0 0 12px} }
 </style></head><body>
 <div class="wrap">
   <div class="top"><h1>🙋 학급 회의</h1><button class="b sm ghost noprint" id="scBtn" onclick="toggleScript()"></button><a class="home noprint" href="./">← 앱 모음</a></div>
@@ -49,6 +56,9 @@ table.mn th{background:var(--surface2);width:110px;white-space:nowrap}
   <div class="line noprint" style="justify-content:space-between"><button class="b" id="prevBtn" onclick="go(M.step-1)">◀ 앞으로</button><button class="b pri" id="nextBtn" onclick="go(M.step+1)">다음 ▶</button></div>
 </div>
 <script src="cc.js"></script>
+<script src="room-config.js"></script>
+<script src="room.js"></script>
+<script src="klass.js"></script>
 <script>
 var KEY='ccMeeting', HK='ccMeetings', $=CC.$, esc=CC.esc;
 var STEPS=[['🔔','시작'],['📌','안건'],['💬','의견'],['✋','표결'],['✅','결정'],['📝','회의록']];
@@ -56,6 +66,11 @@ function fresh(){ return {date:CC.today(),chair:'',total:CC.roster().length||20,
 var M=CC.get(KEY,null); if(!M||!M.ag) M=fresh();
 var view=null, tmLeft=0, tmSet=60, tmId=null, tmEnd=false;
 function save(){ CC.set(KEY,M); }
+/* 지난 회의록: 선생님이 구글로 로그인했으면 계정에(CL), 아니면 이 기기에 */
+var CL=null, KS=null, kMsg='', kBusy=false;
+function hist(){ return CL||CC.get(HK,[]); }
+function histUpd(H,i){ if(CL) Klass.update(H[i].id,H[i]).catch(function(e){ kMsg=Klass.why(e); }); else CC.set(HK,H); }
+var CHK={g:'😀 잘 지켰어요',s:'🙂 보통이에요',b:'😥 더 노력해요'};
 function A(){ return M.ag[M.cur]||null; }
 function newAg(t){ return {t:t,ops:[],mode:'yn',y:0,n:0,dec:''}; }
 function md(d){ var p=(d||'').split('-'); return p.length===3?(+p[1])+'월 '+(+p[2])+'일':''; }
@@ -78,10 +93,15 @@ function rOpen(){
     '<label class="fld">날짜<input type="date" id="mDate" value="'+esc(M.date)+'"></label>'+
     '<label class="fld">사회자<input type="text" id="mChair" list="rosterDl" maxlength="12" value="'+esc(M.chair)+'"></label>'+
     '<div class="fld">우리 반 사람 수<span class="num"><button onclick="tot(-1)" aria-label="줄이기">−</button><b id="vTot">'+M.total+'</b><button onclick="tot(1)" aria-label="늘리기">+</button></span></div>'+
-    '</div>'+dl()+'</section>';
+    '</div>'+dl()+'</section>'+lastCheck();
   $('mDate').onchange=function(){ M.date=this.value; save(); $('bub').textContent=line(); };
   $('mChair').oninput=function(){ M.chair=this.value; save(); };
 }
+/* 지난 회의에서 정한 것을 잘 지켰는지 돌아본다 */
+function lastCheck(){ var L=hist()[0]; if(!L) return ''; var ds=L.ag.map(function(a,i){ return {a:a,i:i}; }).filter(function(x){ return (x.a.dec||'').trim(); }); if(!ds.length) return '';
+  return '<section class="pn"><h2>지난 회의('+esc(md(L.date))+')에서 정한 것, 잘 지켰나요?</h2>'+ds.map(function(x){ return '<div class="chk"><span class="tx">'+esc(x.a.dec)+'</span><span class="seg">'+
+    ['g','s','b'].map(function(k){ return '<button aria-pressed="'+(x.a.chk===k)+'" onclick="setChk('+x.i+',\''+k+'\')">'+CHK[k]+'</button>'; }).join('')+'</span></div>'; }).join('')+'</section>'; }
+function setChk(i,k){ var H=hist(), a=H[0].ag[i]; a.chk=a.chk===k?'':k; histUpd(H,0); render(); }
 function dl(){ return '<datalist id="rosterDl">'+CC.roster().map(function(n){ return '<option value="'+esc(n)+'">'; }).join('')+'</datalist>'; }
 function tot(d){ M.total=Math.max(2,Math.min(40,M.total+d)); save(); $('vTot').textContent=M.total; }
 /* 안건 */
@@ -143,21 +163,46 @@ function nextAg(){ var i=M.ag.findIndex(function(x){ return !x.dec; }); if(i>=0)
 function minutesHtml(m){ return '<table class="mn"><tr><th>날짜</th><td>'+esc(m.date)+'</td></tr><tr><th>사회자</th><td>'+esc(m.chair||'')+'</td></tr>'+
   m.ag.map(function(a,i){ return '<tr><th>안건 '+(i+1)+'</th><td><b>'+esc(a.t)+'</b></td></tr>'+
     '<tr><th>의견</th><td>'+(a.ops.length?a.ops.map(function(o){ return '· '+esc(o.t)+(o.who?' ('+esc(o.who)+')':''); }).join('<br>'):'')+'</td></tr>'+
-    '<tr><th>표결</th><td>'+esc(voteText(a))+'</td></tr><tr><th>결정</th><td><b>'+esc(a.dec||'')+'</b></td></tr>'; }).join('')+'</table>'; }
-function minutesText(m){ return '학급 회의록\n날짜: '+m.date+'\n사회자: '+(m.chair||'')+'\n'+m.ag.map(function(a,i){ return '\n안건 '+(i+1)+': '+a.t+'\n의견:\n'+a.ops.map(function(o){ return ' - '+o.t+(o.who?' ('+o.who+')':''); }).join('\n')+'\n표결: '+voteText(a)+'\n결정: '+(a.dec||''); }).join('\n'); }
-function rEnd(){ var H=CC.get(HK,[]), m=view!=null?H[view]:M;
+    '<tr><th>표결</th><td>'+esc(voteText(a))+'</td></tr><tr><th>결정</th><td><b>'+esc(a.dec||'')+'</b></td></tr>'+(a.chk?'<tr><th>실천</th><td>'+CHK[a.chk]+'</td></tr>':''); }).join('')+'</table>'; }
+function minutesText(m){ return '학급 회의록\n날짜: '+m.date+'\n사회자: '+(m.chair||'')+'\n'+m.ag.map(function(a,i){ return '\n안건 '+(i+1)+': '+a.t+'\n의견:\n'+a.ops.map(function(o){ return ' - '+o.t+(o.who?' ('+o.who+')':''); }).join('\n')+'\n표결: '+voteText(a)+'\n결정: '+(a.dec||'')+(a.chk?'\n실천: '+CHK[a.chk]:''); }).join('\n'); }
+function rEnd(){ var H=hist(), m=view!=null?H[view]:M;
   if(!m){ view=null; m=M; }
   $('main').innerHTML='<section class="pn"><h2>'+(view!=null?'지난 회의록':'회의록')+'</h2>'+minutesHtml(m)+
     '<div class="line noprint" style="margin-top:12px"><button class="b" onclick="copyMin()">📋 복사</button><button class="b" onclick="window.print()">🖨 인쇄</button>'+
     (view!=null?'<button class="b ghost" onclick="view=null;render()">◀ 오늘 회의로</button>':'<button class="b pri" onclick="finish()">저장하고 새 회의</button>')+'<span class="ok" id="cpMsg"></span></div></section>'+
-    (H.length?'<section class="pn noprint"><h2>지난 회의</h2>'+H.map(function(x,i){ return '<div class="old"><button class="lk" onclick="view='+i+';render()">'+esc(x.date)+' · '+esc((x.ag[0]||{}).t||'')+(x.ag.length>1?' 외 '+(x.ag.length-1):'')+'</button><button class="x" onclick="delOld('+i+')" aria-label="지우기">✕</button></div>'; }).join('')+'</section>':'');
+    cloudBox()+
+    (H.length?'<section class="pn noprint"><h2>지난 회의 <button class="b sm" onclick="printAll()">🖨 모두 인쇄</button></h2>'+H.map(function(x,i){ return '<div class="old"><button class="lk" onclick="view='+i+';render()">'+esc(x.date)+' · '+esc((x.ag[0]||{}).t||'')+(x.ag.length>1?' 외 '+(x.ag.length-1):'')+'</button><button class="x" onclick="delOld('+i+')" aria-label="지우기">✕</button></div>'; }).join('')+'</section>':'');
 }
-function copyMin(){ var H=CC.get(HK,[]), t=minutesText(view!=null?H[view]:M), done=function(){ $('cpMsg').textContent='복사했어요'; };
+/* 구글 계정에 쌓기 */
+function cloudBox(){ if(!Room.configured()) return ''; var h='<section class="pn noprint"><div class="cloud">', n=CC.get(HK,[]).length;
+  if(kBusy) h+='<span class="note">잠깐만요…</span>';
+  else if(!KS) h+='<button class="b" onclick="kStart()">☁ 구글 계정에 쌓기 (선생님)</button><span class="note">지금은 회의록이 이 기기에만 남아요. 선생님이 구글로 로그인하면 기기를 바꿔도 이어져요.</span>';
+  else if(!KS.google) h+='<button class="b pri" onclick="kIn()">구글로 로그인</button><span class="note">선생님만 로그인해요. 학생은 로그인하지 않아요.</span>';
+  else if(KS.isOwner) h+='<span class="ok">☁ '+esc(KS.name)+' 계정에 쌓고 있어요</span>'+(n?'<button class="b sm" onclick="kUpload()">이 기기의 회의록 '+n+'개 올리기</button>':'')+'<button class="b sm ghost" onclick="kOut()">로그아웃</button>';
+  else if(KS.free) h+='<span class="note">아직 우리 반 선생님 계정이 정해지지 않았어요.</span><button class="b pri" onclick="kClaim()">'+esc(KS.name)+' 계정을 선생님 계정으로 정하기</button><button class="b sm ghost" onclick="kOut()">로그아웃</button>';
+  else h+='<span class="note">이 계정은 우리 반 선생님 계정이 아니에요. 회의록은 이 기기에만 저장돼요.</span><button class="b sm ghost" onclick="kOut()">로그아웃</button>';
+  return h+'</div>'+(kMsg?'<div class="note" style="color:#C2372D">'+esc(kMsg)+'</div>':'')+'</section>'; }
+function kDo(p){ kBusy=true; kMsg=''; if(M.step===5) render(); return p.then(function(st){ KS=st; return KS.isOwner?Klass.list().then(function(a){ CL=a; }):(CL=null); })
+  .catch(function(e){ kMsg=Klass.why(e); }).then(function(){ kBusy=false; view=null; render(); }); }
+function kStart(){ return kDo(Klass.start()); }
+function kIn(){ kDo(Klass.signIn()); }
+function kOut(){ kDo(Klass.signOut()); }
+function kClaim(){ CC.ask('이 구글 계정을 우리 반 선생님 계정으로 정할까요? 한 번 정하면 바꿀 수 없어요.','정하기',function(){ kDo(Klass.claim()); }); }
+function kUpload(){ var L=CC.get(HK,[]); CC.ask('이 기기의 회의록 '+L.length+'개를 계정으로 올릴까요? 올린 뒤 이 기기에서는 지워요.','올리기',function(){ kBusy=true; render();
+  L.reduce(function(p,m){ return p.then(function(){ return Klass.add(m); }); },Promise.resolve()).then(function(){ CC.set(HK,[]); },function(e){ kMsg=Klass.why(e); }).then(function(){ kBusy=false; return kDo(Klass.start()); }); }); }
+function printAll(){ var H=hist().slice().reverse(), d=$('allSheet'); if(!d){ d=document.createElement('div'); d.id='allSheet'; document.body.appendChild(d); }
+  d.innerHTML='<h1>학급 회의록 모음 ('+H.length+'번)</h1>'+H.map(function(m){ return '<div class="one">'+minutesHtml(m)+'</div>'; }).join(''); document.body.classList.add('pall'); window.print(); }
+window.addEventListener('afterprint',function(){ document.body.classList.remove('pall'); });
+function copyMin(){ var H=hist(), t=minutesText(view!=null?H[view]:M), done=function(){ $('cpMsg').textContent='복사했어요'; };
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done,function(){ fallback(); }); else fallback();
   function fallback(){ var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); done(); }catch(e){} ta.remove(); } }
-function finish(){ CC.ask('회의록을 저장하고 새 회의를 시작할까요?','저장',function(){ var H=CC.get(HK,[]); H.unshift({date:M.date,chair:M.chair,total:M.total,ag:M.ag}); CC.set(HK,H.slice(0,30)); var t=M.total, sc=M.script; M=fresh(); M.total=t; M.script=sc; M.step=0; save(); render(); }); }
-function delOld(i){ CC.ask('이 회의록을 지울까요?','지우기',function(){ var H=CC.get(HK,[]); H.splice(i,1); CC.set(HK,H); view=null; render(); }); }
+function finish(){ CC.ask('회의록을 저장하고 새 회의를 시작할까요?','저장',function(){ var rec={date:M.date,chair:M.chair,total:M.total,ag:M.ag};
+  function done(){ var t=M.total, sc=M.script; M=fresh(); M.total=t; M.script=sc; M.step=0; save(); render(); }
+  if(CL) Klass.add(rec).then(function(id){ rec.id=id; CL.unshift(rec); CL.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:0; }); done(); },function(e){ kMsg='저장하지 못했어요. '+Klass.why(e); render(); });
+  else { var H=CC.get(HK,[]); H.unshift(rec); CC.set(HK,H.slice(0,30)); done(); } }); }
+function delOld(i){ CC.ask('이 회의록을 지울까요?','지우기',function(){ var H=hist(), x=H.splice(i,1)[0]; if(CL) Klass.del(x.id).catch(function(e){ kMsg=Klass.why(e); render(); }); else CC.set(HK,H); view=null; render(); }); }
 render();
+if(Room.configured()&&Klass.on()) kStart();   /* 로그인해 둔 선생님 기기는 바로 잇는다 */
 </script>
 <script src="zoom.js"></script>
 <script src="visit.js" async></script>
