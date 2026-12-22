@@ -82,14 +82,27 @@ async function loadRhwp(){
   say('한글 파일 도구를 받는 중… 처음 한 번만 조금 걸려요',true);
   var m=await import(RHB+'rhwp.js'); await m.default({module_or_path:RHB+'rhwp_bg.wasm'}); RH=m; return m;
 }
+/* 변환 도우미: 이 컴퓨터 안(127.0.0.1)에서만 도는 작은 프로그램. 있으면 한글 파일을 한글 프로그램으로 PDF로 바꿔 준다 */
+var HELP='http://127.0.0.1:17654/', helpOk=null;
+async function helperOn(){
+  if(helpOk===true) return true;
+  try{ var c=new AbortController(), t=setTimeout(function(){ c.abort(); },1200); var r=await fetch(HELP+'ping',{signal:c.signal}); clearTimeout(t); helpOk=r.ok; }catch(e){ helpOk=false; }
+  return helpOk;
+}
 async function openFile(f){
   var nm=f.name||'파일', ext=(nm.split('.').pop()||'').toLowerCase(), d={name:nm,marks:{},size:{}};
   if(ext==='pdf'||f.type==='application/pdf'){
     if(!window.pdfjsLib) throw new Error('PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
     var buf=new Uint8Array(await f.arrayBuffer());
     d.kind='pdf'; d.pdf=await pdfjsLib.getDocument({data:buf,cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/'}).promise; d.n=d.pdf.numPages;
+  } else if((ext==='hwp'||ext==='hwpx')&&await helperOn()){
+    /* 이 컴퓨터의 한글 프로그램으로 PDF를 만들어 띄움(원본과 같은 모양) */
+    say('한글 프로그램으로 여는 중… '+nm,true);
+    var rs=await fetch(HELP+'convert/'+ext,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:await f.arrayBuffer()});
+    if(!rs.ok) throw new Error('한글 프로그램이 이 파일을 열지 못했어요.');
+    d.kind='pdf'; d.pdf=await pdfjsLib.getDocument({data:new Uint8Array(await rs.arrayBuffer()),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/'}).promise; d.n=d.pdf.numPages;
   } else if(ext==='hwp'||ext==='hwpx'){
-    var m=await loadRhwp();
+    var m=await loadRhwp(); d.lite=true;
     d.kind='hwp'; d.hwp=new m.HwpDocument(new Uint8Array(await f.arrayBuffer())); d.n=d.hwp.pageCount(); d.svg={};
   } else if(/^image\//.test(f.type)){
     d.kind='img'; d.url=URL.createObjectURL(f); d.n=1;
@@ -104,7 +117,7 @@ async function addFiles(list){
     try{ say('여는 중… '+fs[i].name,true); var d=await openFile(fs[i]); docs.push(d); if(first<0) first=docs.length-1; }
     catch(e){ console.error(e); say('열지 못했어요: '+fs[i].name+' ('+(e&&e.message||e)+')'); await new Promise(function(r){ setTimeout(r,2200); }); }
   }
-  if(first>=0){ say(''); cur=first; page=0; fillDocs(); show(); }
+  if(first>=0){ say(docs.slice(first).some(function(x){ return x.lite; })?'간이 보기로 열었어요. 모양이 원본과 조금 다를 수 있어요.':''); cur=first; page=0; fillDocs(); show(); }
 }
 function fillDocs(){ var s=$('sDoc'); s.innerHTML=docs.map(function(d,i){ return '<option value="'+i+'">'+d.name.replace(/[&<>"]/g,'')+'</option>'; }).join(''); s.value=cur; s.hidden=docs.length<2; }
 
