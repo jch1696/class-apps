@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{background:#1E2430;color:#fff;font-family:'Jua','Malgun Gothic',sans-serif;overflow:hidden;display:flex;flex-direction:column}
 #bar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#2B3342;flex-wrap:wrap;transition:opacity .25s;z-index:5}
@@ -34,6 +35,14 @@ body.tool #ink{pointer-events:auto;cursor:crosshair}
 #empty span{font-size:22px;color:#B9C3D6;display:block;margin-top:10px}
 #empty small{font-size:16px;color:#8E9AB3;display:block;margin-top:16px}
 body.drag #empty,body.drag #stage{outline:5px solid #F2B33D;outline-offset:-8px}
+dialog{border:0;border-radius:18px;padding:22px 26px;max-width:520px;width:92%;font-family:inherit;color:#1E2430}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 8px;font-size:24px;font-weight:400}dialog h3{margin:16px 0 4px;font-size:19px;font-weight:400;color:#2F5FA8}dialog h3 small{font-size:14px;color:#6B7280}
+dialog ol{margin:4px 0;padding-left:22px;font-size:18px;line-height:1.7}dialog a{color:#2563EB}
+dialog .sm{font-size:15px;color:#4B5563;margin:6px 0;line-height:1.5;font-family:'Malgun Gothic',sans-serif}
+dialog .now{font-size:16px;background:#FEF3C7;border-radius:10px;padding:8px 12px;margin:0;font-family:'Malgun Gothic',sans-serif}dialog .now:empty{display:none}
+dialog form{text-align:right;margin-top:14px}dialog button{font:inherit;font-size:18px;border:0;border-radius:10px;padding:8px 22px;background:#2F5FA8;color:#fff;cursor:pointer}
+#empty u{color:#B9C3D6;cursor:pointer}
 #msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000c;padding:10px 20px;border-radius:14px;font-size:19px;z-index:9;max-width:90%;text-align:center}
 
 .nv{position:fixed;top:50%;transform:translateY(-50%);z-index:4;font-size:34px;width:54px;height:96px;border:0;border-radius:14px;background:#0006;color:#fff;cursor:pointer;opacity:.18;transition:opacity .2s}
@@ -53,16 +62,25 @@ body.drag #empty,body.drag #stage{outline:5px solid #F2B33D;outline-offset:-8px}
     <button id="bErs" aria-pressed="false" title="지우개: 그은 줄을 문지르면 지워짐">🧽</button>
     <button id="bCov" aria-pressed="false" title="가림막: 끌어서 가리고, 누르면 열림">⬛ 가림막</button>
     <button id="bClr" title="이 쪽의 펜과 가림막 모두 지우기">🗑</button></span>
+  <button id="bHelp" hidden title="한글 파일을 원본과 같은 모양으로 보는 방법">🧩 원본 모양으로</button>
   <span class="sp"></span>
   <button id="bFs" title="전체 화면 (F)">⛶ 전체 화면</button>
   <a href="./" title="앱 모음으로">← 앱 모음</a>
 </div>
 <div id="stage">
-  <div id="empty"><b>📄 파일을 여기에 끌어다 놓으세요</b><span>PDF · 한글(hwp, hwpx) · 사진</span><small>파일은 이 컴퓨터 안에서만 열립니다. 어디에도 올라가지 않아요.</small></div>
+  <div id="empty"><b>📄 파일을 여기에 끌어다 놓으세요</b><span>PDF · 한글(hwp, hwpx) · 사진</span><small>파일은 이 컴퓨터 안에서만 열립니다. 어디에도 올라가지 않아요.<br><u id="eHelp">한글 파일을 원본 모양으로 보려면</u></small></div>
   <div id="pg" hidden><div id="ct"></div><div id="cv"></div><canvas id="ink"></canvas></div>
 </div>
 <button class="nv" id="nvL" disabled>‹</button><button class="nv" id="nvR" disabled>›</button>
 <div id="msg" hidden></div>
+<dialog id="dHelp"><h2>한글 파일을 원본 모양으로 보기</h2>
+<p class="now" id="hNow"></p>
+<h3>방법 1. 도우미 설치 <small>한 번만</small></h3>
+<ol><li><a href="hwp-helper.zip" download>도우미 내려받기</a></li><li>압축을 풀고 <b>install.cmd</b>를 두 번 누르기</li><li>이 화면을 새로고침하고 한글 파일 넣기</li></ol>
+<p class="sm">한글 프로그램이 깔린 컴퓨터에서만 됩니다. 파일은 이 컴퓨터 밖으로 나가지 않습니다.<br>윈도우가 경고하면 「추가 정보」를 누른 뒤 「실행」을 누릅니다.</p>
+<h3>방법 2. PDF로 저장해서 넣기</h3>
+<p class="sm">한글에서 「파일 › PDF로 저장하기」를 한 뒤 그 PDF를 넣으면 똑같이 보입니다.</p>
+<form method="dialog"><button>닫기</button></form></dialog>
 <input type="file" id="fi" multiple accept=".pdf,.hwp,.hwpx,image/*" hidden>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>
@@ -123,7 +141,8 @@ async function addFiles(list){
     try{ say('여는 중… '+fs[i].name,true); var d=await openFile(fs[i]); docs.push(d); if(first<0) first=docs.length-1; }
     catch(e){ console.error(e); say('열지 못했어요: '+fs[i].name+' ('+(e&&e.message||e)+')'); await new Promise(function(r){ setTimeout(r,2200); }); }
   }
-  if(first>=0){ say(docs.slice(first).some(function(x){ return x.lite; })?(helpPerm==='denied'?'간이 보기로 열었어요. 주소창 왼쪽 단추에서 「로컬 네트워크 액세스」를 허용하면 원본 모양으로 열려요.':'간이 보기로 열었어요. 모양이 원본과 조금 다를 수 있어요.'):''); cur=first; page=0; fillDocs(); show(); }
+  if(docs.some(function(x){ return x.lite; })) $('bHelp').hidden=false;
+  if(first>=0){ say(docs.slice(first).some(function(x){ return x.lite; })?(helpPerm==='denied'?'간이 보기로 열었어요. 주소창 왼쪽 단추에서 「로컬 네트워크 액세스」를 허용하면 원본 모양으로 열려요.':'간이 보기로 열었어요. 모양이 조금 다를 수 있어요. 위의 「🧩 원본 모양으로」를 눌러 보세요.'):''); cur=first; page=0; fillDocs(); show(); }
 }
 function fillDocs(){ var s=$('sDoc'); s.innerHTML=docs.map(function(d,i){ return '<option value="'+i+'">'+d.name.replace(/[&<>"]/g,'')+'</option>'; }).join(''); s.value=cur; s.hidden=docs.length<2; }
 
@@ -213,6 +232,8 @@ $('bClr').onclick=function(){ var d=D(); if(!d) return; d.marks[page]={s:[],c:[]
 document.querySelectorAll('.dot').forEach(function(x){ x.onclick=function(){ color=x.dataset.c; tool='pen'; ui(); }; });
 function fsToggle(){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function(){ say('전체 화면을 켤 수 없어요. F11을 눌러 보세요.'); }); }
 $('bFs').onclick=fsToggle;
+function helpOpen(e){ if(e) e.stopPropagation(); $('hNow').textContent=helpOk===true?'이 컴퓨터는 도우미가 켜져 있어요. 한글 파일을 넣으면 원본 모양으로 열립니다.':(helpPerm==='denied'?'브라우저가 도우미 연결을 막고 있어요. 주소창 왼쪽 단추에서 「로컬 네트워크 액세스」를 허용해 주세요.':''); $('dHelp').showModal(); }
+$('bHelp').onclick=helpOpen; $('eHelp').onclick=helpOpen;
 document.addEventListener('fullscreenchange',function(){ document.body.classList.toggle('fs',!!document.fullscreenElement); wake(); setTimeout(show,60); });
 var idleT=0; function wake(){ document.body.classList.remove('idle'); clearTimeout(idleT); idleT=setTimeout(function(){ if(document.fullscreenElement&&!tool) document.body.classList.add('idle'); },2600); }
 document.addEventListener('mousemove',wake); document.addEventListener('pointerdown',wake);
