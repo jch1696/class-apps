@@ -84,9 +84,15 @@ async function loadRhwp(){
 }
 /* 변환 도우미: 이 컴퓨터 안(127.0.0.1)에서만 도는 작은 프로그램. 있으면 한글 파일을 한글 프로그램으로 PDF로 바꿔 준다 */
 var HELP='http://127.0.0.1:17654/', helpOk=null;
+var helpPerm='';
 async function helperOn(){
   if(helpOk===true) return true;
-  try{ var c=new AbortController(), t=setTimeout(function(){ c.abort(); },1200); var r=await fetch(HELP+'ping',{signal:c.signal}); clearTimeout(t); helpOk=r.ok; }catch(e){ helpOk=false; }
+  /* 크롬은 웹 화면이 이 컴퓨터 안의 프로그램에 닿으려 할 때 허용을 묻는다. 묻는 동안에는 시간 제한을 두지 않는다 */
+  helpPerm=''; try{ helpPerm=(await navigator.permissions.query({name:'local-network-access'})).state; }catch(e){ try{ helpPerm=(await navigator.permissions.query({name:'loopback-network'})).state; }catch(e2){} }
+  if(helpPerm==='denied'){ helpOk=false; return false; }
+  try{ var c=new AbortController(), t=helpPerm==='prompt'?0:setTimeout(function(){ c.abort(); },1500);
+    if(helpPerm==='prompt') say('브라우저가 물으면 「허용」을 눌러 주세요',true);
+    var r=await fetch(HELP+'ping',{signal:c.signal}); clearTimeout(t); helpOk=r.ok; }catch(e){ helpOk=false; }
   return helpOk;
 }
 async function openFile(f){
@@ -117,7 +123,7 @@ async function addFiles(list){
     try{ say('여는 중… '+fs[i].name,true); var d=await openFile(fs[i]); docs.push(d); if(first<0) first=docs.length-1; }
     catch(e){ console.error(e); say('열지 못했어요: '+fs[i].name+' ('+(e&&e.message||e)+')'); await new Promise(function(r){ setTimeout(r,2200); }); }
   }
-  if(first>=0){ say(docs.slice(first).some(function(x){ return x.lite; })?'간이 보기로 열었어요. 모양이 원본과 조금 다를 수 있어요.':''); cur=first; page=0; fillDocs(); show(); }
+  if(first>=0){ say(docs.slice(first).some(function(x){ return x.lite; })?(helpPerm==='denied'?'간이 보기로 열었어요. 주소창 왼쪽 단추에서 「로컬 네트워크 액세스」를 허용하면 원본 모양으로 열려요.':'간이 보기로 열었어요. 모양이 원본과 조금 다를 수 있어요.'):''); cur=first; page=0; fillDocs(); show(); }
 }
 function fillDocs(){ var s=$('sDoc'); s.innerHTML=docs.map(function(d,i){ return '<option value="'+i+'">'+d.name.replace(/[&<>"]/g,'')+'</option>'; }).join(''); s.value=cur; s.hidden=docs.length<2; }
 
