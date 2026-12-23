@@ -26,6 +26,11 @@ body.fs.idle #bar{opacity:0;pointer-events:none}
 #pg{position:relative;margin:auto;background:#fff;box-shadow:0 4px 30px #0008;flex:none}
 #ct{position:absolute;inset:0;overflow:hidden}
 #ct canvas,#ct img,#ct svg{width:100%;height:100%;display:block}
+.xl{position:absolute;left:0;top:0;transform-origin:0 0;width:max-content;padding:16px;background:#fff;color:#111;font:16px/1.45 'Malgun Gothic',sans-serif}
+.xl table{border-collapse:collapse}
+.xl td,.xl th{border:1px solid #9CA3AF;padding:5px 10px;max-width:420px;vertical-align:middle;white-space:pre-wrap;word-break:break-all}
+.xl tr:first-child td{background:#EEF2F7;font-weight:700}
+#pn small{font-size:14px;color:#B9C3D6;margin-left:6px}
 #cv{position:absolute;inset:0;pointer-events:none}
 #cv div{position:absolute;background:#3B4558;border:2px solid #1E2430;border-radius:6px;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:22px;color:#ffffff90}
 #ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
@@ -50,7 +55,7 @@ dialog form{text-align:right;margin-top:14px}dialog button{font:inherit;font-siz
 #nvL{left:8px}#nvR{right:8px}
 </style></head><body>
 <div id="bar">
-  <button id="bOpen" title="파일 열기 (PDF, 한글, 사진)">📂 열기</button>
+  <button id="bOpen" title="파일 열기 (PDF, 한글, 엑셀, 사진)">📂 열기</button>
   <select id="sDoc" hidden title="연 파일"></select>
   <span class="gp"><button id="bPrev" title="앞 쪽 (←)">◀</button><span id="pn">–</span><button id="bNext" title="다음 쪽 (→)">▶</button></span>
   <span class="gp"><button id="bFitP" aria-pressed="true" title="한 쪽이 다 보이게">한 쪽</button><button id="bFitW" aria-pressed="false" title="가로에 꽉 차게">폭 맞춤</button><button id="bZo" title="작게 (-)">－</button><button id="bZi" title="크게 (+)">＋</button></span>
@@ -68,7 +73,7 @@ dialog form{text-align:right;margin-top:14px}dialog button{font:inherit;font-siz
   <a href="./" title="앱 모음으로">← 앱 모음</a>
 </div>
 <div id="stage">
-  <div id="empty"><b>📄 파일을 여기에 끌어다 놓으세요</b><span>PDF · 한글(hwp, hwpx) · 사진</span><small>파일은 이 컴퓨터 안에서만 열립니다. 어디에도 올라가지 않아요.<br><u id="eHelp">한글 파일을 원본 모양으로 보려면</u></small></div>
+  <div id="empty"><b>📄 파일을 여기에 끌어다 놓으세요</b><span>PDF · 한글(hwp, hwpx) · 엑셀 · 사진</span><small>파일은 이 컴퓨터 안에서만 열립니다. 어디에도 올라가지 않아요.<br><u id="eHelp">한글 파일을 원본 모양으로 보려면</u></small></div>
   <div id="pg" hidden><div id="ct"></div><div id="cv"></div><canvas id="ink"></canvas></div>
 </div>
 <button class="nv" id="nvL" disabled>‹</button><button class="nv" id="nvR" disabled>›</button>
@@ -81,7 +86,7 @@ dialog form{text-align:right;margin-top:14px}dialog button{font:inherit;font-siz
 <h3>방법 2. PDF로 저장해서 넣기</h3>
 <p class="sm">한글에서 「파일 › PDF로 저장하기」를 한 뒤 그 PDF를 넣으면 똑같이 보입니다.</p>
 <form method="dialog"><button>닫기</button></form></dialog>
-<input type="file" id="fi" multiple accept=".pdf,.hwp,.hwpx,image/*" hidden>
+<input type="file" id="fi" multiple accept=".pdf,.hwp,.hwpx,.xlsx,.xlsm,.xls,.csv,image/*" hidden>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>
 var $=function(id){ return document.getElementById(id); };
@@ -113,6 +118,9 @@ async function helperOn(){
     var r=await fetch(HELP+'ping',{signal:c.signal}); clearTimeout(t); helpOk=r.ok; }catch(e){ helpOk=false; }
   return helpOk;
 }
+var XL=null;
+function loadXlsx(){ if(XL) return XL; say('엑셀 도구를 받는 중…',true);
+  return XL=new Promise(function(ok,no){ var e=document.createElement('script'); e.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; e.onload=function(){ ok(window.XLSX); }; e.onerror=function(){ XL=null; no(new Error('엑셀 도구를 받지 못했어요. 인터넷 연결을 확인해 주세요.')); }; document.head.appendChild(e); }); }
 async function openFile(f){
   var nm=f.name||'파일', ext=(nm.split('.').pop()||'').toLowerCase(), d={name:nm,marks:{},size:{}};
   if(ext==='pdf'||f.type==='application/pdf'){
@@ -128,11 +136,20 @@ async function openFile(f){
   } else if(ext==='hwp'||ext==='hwpx'){
     var m=await loadRhwp(); d.lite=true;
     d.kind='hwp'; d.hwp=new m.HwpDocument(new Uint8Array(await f.arrayBuffer())); d.n=d.hwp.pageCount(); d.svg={};
+  } else if(/^(xlsx|xlsm|xls|csv)$/.test(ext)){
+    var X=await loadXlsx(), raw=new Uint8Array(await f.arrayBuffer()), wb;
+    if(ext==='csv'){ var txt; try{ txt=new TextDecoder('utf-8',{fatal:true}).decode(raw); }catch(e){ txt=new TextDecoder('euc-kr').decode(raw); } wb=X.read(txt,{type:'string'}); }   /* 한글 CSV는 옛 글자표일 때가 많음 */
+    else wb=X.read(raw,{type:'array'});
+    d.kind='xls'; d.sheets=[];
+    wb.SheetNames.forEach(function(sn){ var ws=wb.Sheets[sn]; if(!ws||!ws['!ref']) return; var r=X.utils.decode_range(ws['!ref']), cut=false;
+      if(r.e.r-r.s.r>299){ r.e.r=r.s.r+299; cut=true; } if(r.e.c-r.s.c>39){ r.e.c=r.s.c+39; cut=true; } ws['!ref']=X.utils.encode_range(r);   /* 너무 큰 표는 300줄, 40칸까지만 */
+      d.sheets.push({name:sn,cut:cut,html:X.utils.sheet_to_html(ws,{header:'',footer:''})}); });
+    d.n=d.sheets.length;
   } else if(/^image\//.test(f.type)){
     d.kind='img'; d.url=URL.createObjectURL(f); d.n=1;
     d.img=await new Promise(function(ok,no){ var i=new Image(); i.onload=function(){ ok(i); }; i.onerror=function(){ no(new Error('사진을 열 수 없어요.')); }; i.src=d.url; });
-  } else throw new Error('PDF, 한글, 사진 파일만 열 수 있어요.');
-  if(!d.n) throw new Error('쪽이 없는 파일이에요.');
+  } else throw new Error('PDF, 한글, 엑셀, 사진 파일만 열 수 있어요.');
+  if(!d.n) throw new Error(d.kind==='xls'?'내용이 있는 시트가 없어요.':'쪽이 없는 파일이에요.');
   return d;
 }
 async function addFiles(list){
@@ -151,6 +168,7 @@ async function pageSize(d,p){
   if(d.size[p]) return d.size[p]; var z;
   if(d.kind==='pdf'){ var pg=await d.pdf.getPage(p+1), v=pg.getViewport({scale:1}); z={w:v.width,h:v.height}; }
   else if(d.kind==='img'){ z={w:d.img.naturalWidth,h:d.img.naturalHeight}; }
+  else if(d.kind==='xls'){ var bx=document.createElement('div'); bx.className='xl'; bx.style.left='-99999px'; bx.innerHTML=d.sheets[p].html; document.body.appendChild(bx); z={w:bx.offsetWidth,h:bx.offsetHeight}; bx.remove(); }
   else { var s=d.svg[p]||(d.svg[p]=d.hwp.renderPageSvg(p)), t=document.createElement('div'); t.innerHTML=s; var e=t.querySelector('svg');
     var w=parseFloat(e&&e.getAttribute('width')), h=parseFloat(e&&e.getAttribute('height')), vb=e&&e.getAttribute('viewBox');
     if((!w||!h)&&vb){ var a=vb.trim().split(/[\s,]+/).map(Number); w=a[2]; h=a[3]; }
@@ -171,12 +189,13 @@ async function show(){
     try{ await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise; }catch(e){ if(tok!==drawTok) return; }
     if(tok!==drawTok) return; ct.replaceChildren(c);
   } else if(d.kind==='img'){ var im=new Image(); im.src=d.url; ct.replaceChildren(im); }
+  else if(d.kind==='xls'){ ct.innerHTML='<div class="xl" style="transform:scale('+s+')">'+d.sheets[page].html+'</div>'; }
   else { ct.innerHTML=d.svg[page]; var e=ct.querySelector('svg'); if(e){ if(!e.getAttribute('viewBox')) e.setAttribute('viewBox','0 0 '+z.w+' '+z.h); e.setAttribute('preserveAspectRatio','xMidYMid meet'); e.removeAttribute('width'); e.removeAttribute('height'); } }
   var ink=$('ink'), r=Math.min(window.devicePixelRatio||1,2); ink.width=Math.round(cw*r); ink.height=Math.round(ch*r);
   drawInk(); drawCovers(); ui();
 }
 function ui(){
-  var d=D(); $('pn').innerHTML=d?'<input id="pIn" value="'+(page+1)+'" inputmode="numeric" aria-label="쪽"> / '+d.n:'–';
+  var d=D(); $('pn').innerHTML=d?'<input id="pIn" value="'+(page+1)+'" inputmode="numeric" aria-label="쪽"> / '+d.n+(d.kind==='xls'?' <small>'+d.sheets[page].name.replace(/[&<>]/g,'')+(d.sheets[page].cut?' (앞부분만)':'')+'</small>':''):'–';
   var pi=$('pIn'); if(pi) pi.onchange=function(){ go((parseInt(pi.value,10)||1)-1); };
   var a=!d||page<=0, b=!d||page>=d.n-1; $('bPrev').disabled=a; $('nvL').disabled=a; $('bNext').disabled=b; $('nvR').disabled=b;
   $('bFitP').setAttribute('aria-pressed',fit==='page'); $('bFitW').setAttribute('aria-pressed',fit==='width');
