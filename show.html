@@ -22,7 +22,17 @@ body.fs.idle #bar{opacity:0;pointer-events:none}
 #pn input{width:48px;font:inherit;font-size:18px;text-align:center;border-radius:8px;border:0;padding:5px 2px}
 .dot{width:30px;height:30px;min-height:30px!important;padding:0!important;border-radius:50%!important;border:3px solid #2B3342!important}
 .dot[aria-pressed="true"]{border-color:#fff!important}
-#stage{flex:1;overflow:auto;display:flex;position:relative}
+#mid{flex:1;display:flex;min-height:0}
+#stage{flex:1;min-width:0;overflow:auto;display:flex;position:relative}
+#th{width:176px;flex:none;overflow-y:auto;background:#262D3A;padding:8px;display:flex;flex-direction:column;gap:8px}
+body.fs #th{padding-top:8px}
+.thi{position:relative;background:#fff;border:3px solid transparent;border-radius:6px;cursor:pointer;overflow:hidden;flex:none;min-height:60px;color:#1E2430}
+.thi.cur{border-color:#F2B33D}
+.thi canvas,.thi img,.thi svg{width:100%;display:block}
+.thi b{position:absolute;left:4px;bottom:4px;background:#1E2430cc;color:#fff;font-weight:400;font-size:14px;border-radius:6px;padding:1px 7px}
+.thi .nm{display:flex;align-items:center;justify-content:center;min-height:70px;padding:8px 6px 26px;font-size:15px;text-align:center;word-break:break-all}
+body.th #nvL{left:184px}
+#cv div.sel{background:#F2B33D30;border:3px dashed #F2B33D;color:transparent}
 #pg{position:relative;margin:auto;background:#fff;box-shadow:0 4px 30px #0008;flex:none}
 #ct{position:absolute;inset:0;overflow:hidden}
 #ct canvas,#ct img,#ct svg{width:100%;height:100%;display:block}
@@ -57,8 +67,9 @@ dialog form{text-align:right;margin-top:14px}dialog button{font:inherit;font-siz
 <div id="bar">
   <button id="bOpen" title="파일 열기 (PDF, 한글, 엑셀, 사진)">📂 열기</button>
   <select id="sDoc" hidden title="연 파일"></select>
+  <button id="bTh" aria-pressed="false" title="쪽 목록 (T)">▦ 쪽 목록</button>
   <span class="gp"><button id="bPrev" title="앞 쪽 (←)">◀</button><span id="pn">–</span><button id="bNext" title="다음 쪽 (→)">▶</button></span>
-  <span class="gp"><button id="bFitP" aria-pressed="true" title="한 쪽이 다 보이게">한 쪽</button><button id="bFitW" aria-pressed="false" title="가로에 꽉 차게">폭 맞춤</button><button id="bZo" title="작게 (-)">－</button><button id="bZi" title="크게 (+)">＋</button></span>
+  <span class="gp"><button id="bFitP" aria-pressed="true" title="한 쪽이 다 보이게">한 쪽</button><button id="bFitW" aria-pressed="false" title="가로에 꽉 차게">폭 맞춤</button><button id="bZo" title="작게 (-)">－</button><button id="bZi" title="크게 (+)">＋</button><button id="bZs" aria-pressed="false" title="부분 확대 (Z): 끌어서 고른 곳만 크게">🔍 부분 확대</button></span>
   <span class="gp"><button id="bPen" aria-pressed="false" title="펜">✏️</button>
     <button class="dot" data-c="#E11D48" style="background:#E11D48" aria-pressed="true" title="빨강"></button>
     <button class="dot" data-c="#2563EB" style="background:#2563EB" aria-pressed="false" title="파랑"></button>
@@ -72,10 +83,11 @@ dialog form{text-align:right;margin-top:14px}dialog button{font:inherit;font-siz
   <button id="bFs" title="전체 화면 (F)">⛶ 전체 화면</button>
   <a href="./" title="앱 모음으로">← 앱 모음</a>
 </div>
+<div id="mid"><div id="th" hidden></div>
 <div id="stage">
   <div id="empty"><b>📄 파일을 여기에 끌어다 놓으세요</b><span>PDF · 한글(hwp, hwpx) · 엑셀 · 사진</span><small>파일은 이 컴퓨터 안에서만 열립니다. 어디에도 올라가지 않아요.<br><u id="eHelp">한글 파일을 원본 모양으로 보려면</u></small></div>
   <div id="pg" hidden><div id="ct"></div><div id="cv"></div><canvas id="ink"></canvas></div>
-</div>
+</div></div>
 <button class="nv" id="nvL" disabled>‹</button><button class="nv" id="nvR" disabled>›</button>
 <div id="msg" hidden></div>
 <dialog id="dHelp"><h2>한글 파일을 원본 모양으로 보기</h2>
@@ -92,6 +104,7 @@ dialog form{text-align:right;margin-top:14px}dialog button{font:inherit;font-siz
 var $=function(id){ return document.getElementById(id); };
 var PJ='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/', RHB='https://cdn.jsdelivr.net/npm/@rhwp/core@0.9.3/';
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+'build/pdf.worker.min.js';
+var focus=null, thFor=null, thIO=null;   /* focus: 부분 확대한 곳 [x,y,w,h](쪽에 대한 비율) */
 var docs=[], cur=-1, page=0, fit='page', zoom=1, tool='', color='#E11D48', RH=null, drawTok=0, msgT=0;
 function say(t,keep){ var m=$('msg'); clearTimeout(msgT); if(!t){ m.hidden=true; return; } m.textContent=t; m.hidden=false; if(!keep) msgT=setTimeout(function(){ m.hidden=true; },3500); }
 function D(){ return docs[cur]; }
@@ -180,7 +193,7 @@ async function show(){
   $('empty').hidden=true; $('pg').hidden=false;
   var z=await pageSize(d,page); if(tok!==drawTok) return;
   var st=$('stage'), W=st.clientWidth-20, H=st.clientHeight-20-(document.body.classList.contains('fs')?0:0);
-  var base=fit==='page'?Math.min(W/z.w,H/z.h):W/z.w, s=base*zoom, cw=Math.round(z.w*s), ch=Math.round(z.h*s), pg=$('pg'), ct=$('ct');
+  var base=focus?Math.min(W/(z.w*focus[2]),H/(z.h*focus[3])):(fit==='page'?Math.min(W/z.w,H/z.h):W/z.w), s=focus?base:base*zoom, cw=Math.round(z.w*s), ch=Math.round(z.h*s), pg=$('pg'), ct=$('ct');
   pg.style.width=cw+'px'; pg.style.height=ch+'px';
   if(d.kind==='pdf'){
     var p=await d.pdf.getPage(page+1); if(tok!==drawTok) return;
@@ -193,6 +206,8 @@ async function show(){
   else { ct.innerHTML=d.svg[page]; var e=ct.querySelector('svg'); if(e){ if(!e.getAttribute('viewBox')) e.setAttribute('viewBox','0 0 '+z.w+' '+z.h); e.setAttribute('preserveAspectRatio','xMidYMid meet'); e.removeAttribute('width'); e.removeAttribute('height'); } }
   var ink=$('ink'), r=Math.min(window.devicePixelRatio||1,2); ink.width=Math.round(cw*r); ink.height=Math.round(ch*r);
   drawInk(); drawCovers(); ui();
+  if(focus){ st.scrollLeft=pg.offsetLeft+focus[0]*cw-(st.clientWidth-focus[2]*cw)/2; st.scrollTop=pg.offsetTop+focus[1]*ch-(st.clientHeight-focus[3]*ch)/2; }
+  thSync();
 }
 function ui(){
   var d=D(); $('pn').innerHTML=d?'<input id="pIn" value="'+(page+1)+'" inputmode="numeric" aria-label="쪽"> / '+d.n+(d.kind==='xls'?' <small>'+d.sheets[page].name.replace(/[&<>]/g,'')+(d.sheets[page].cut?' (앞부분만)':'')+'</small>':''):'–';
@@ -200,11 +215,12 @@ function ui(){
   var a=!d||page<=0, b=!d||page>=d.n-1; $('bPrev').disabled=a; $('nvL').disabled=a; $('bNext').disabled=b; $('nvR').disabled=b;
   $('bFitP').setAttribute('aria-pressed',fit==='page'); $('bFitW').setAttribute('aria-pressed',fit==='width');
   $('bPen').setAttribute('aria-pressed',tool==='pen'); $('bErs').setAttribute('aria-pressed',tool==='erase'); $('bCov').setAttribute('aria-pressed',tool==='cover');
+  $('bZs').setAttribute('aria-pressed',tool==='zoom'||!!focus); $('bZs').textContent=focus?'↩ 전체 보기':'🔍 부분 확대';
   document.querySelectorAll('.dot').forEach(function(x){ x.setAttribute('aria-pressed',x.dataset.c===color); });
   document.body.classList.toggle('tool',!!tool);
   document.title=d?d.name+' · 자료 띄우기':'자료 띄우기';
 }
-function go(p){ var d=D(); if(!d) return; p=Math.max(0,Math.min(d.n-1,p)); if(p===page){ ui(); return; } page=p; $('stage').scrollTop=0; show(); }
+function go(p){ var d=D(); if(!d) return; p=Math.max(0,Math.min(d.n-1,p)); if(p===page){ ui(); return; } page=p; focus=null; $('stage').scrollTop=0; show(); }
 
 /* ── 펜 · 지우개 · 가림막 ── */
 function drawInk(){
@@ -215,7 +231,7 @@ function drawInk(){
 }
 function drawCovers(tmp){
   var h=marks().c.map(function(r,i){ return '<div data-i="'+i+'" style="left:'+r[0]*100+'%;top:'+r[1]*100+'%;width:'+r[2]*100+'%;height:'+r[3]*100+'%">?</div>'; }).join('');
-  if(tmp) h+='<div style="opacity:.6;left:'+tmp[0]*100+'%;top:'+tmp[1]*100+'%;width:'+tmp[2]*100+'%;height:'+tmp[3]*100+'%"></div>';
+  if(tmp) h+='<div'+(tool==='zoom'?' class="sel"':'')+' style="opacity:'+(tool==='zoom'?1:.6)+';left:'+tmp[0]*100+'%;top:'+tmp[1]*100+'%;width:'+tmp[2]*100+'%;height:'+tmp[3]*100+'%"></div>';
   $('cv').innerHTML=h;
 }
 $('cv').onclick=function(e){ var i=e.target&&e.target.dataset&&e.target.dataset.i; if(i==null) return; e.stopPropagation(); marks().c.splice(Number(i),1); drawCovers(); };
@@ -228,8 +244,10 @@ $('cv').onclick=function(e){ var i=e.target&&e.target.dataset&&e.target.dataset.
     if(tool==='pen'){ k={c:color,p:[q]}; marks().s.push(k); drawInk(); } else if(tool==='erase'){ k=1; erase(q); } else { st=q; } };
   ink.onpointermove=function(e){ if(!tool) return; var q=pt(e);
     if(tool==='pen'&&k){ k.p.push(q); drawInk(); } else if(tool==='erase'&&k) erase(q);
-    else if(tool==='cover'&&st) drawCovers([Math.min(st[0],q[0]),Math.min(st[1],q[1]),Math.abs(q[0]-st[0]),Math.abs(q[1]-st[1])]); };
-  function up(e){ if(tool==='cover'&&st){ var q=pt(e), r=[Math.min(st[0],q[0]),Math.min(st[1],q[1]),Math.abs(q[0]-st[0]),Math.abs(q[1]-st[1])]; if(r[2]>.01&&r[3]>.01) marks().c.push(r); drawCovers(); } k=null; st=null; }
+    else if((tool==='cover'||tool==='zoom')&&st) drawCovers([Math.min(st[0],q[0]),Math.min(st[1],q[1]),Math.abs(q[0]-st[0]),Math.abs(q[1]-st[1])]); };
+  function up(e){ if((tool==='cover'||tool==='zoom')&&st){ var q=pt(e), r=[Math.min(st[0],q[0]),Math.min(st[1],q[1]),Math.abs(q[0]-st[0]),Math.abs(q[1]-st[1])];
+      if(r[2]>.01&&r[3]>.01){ if(tool==='zoom'){ focus=r; tool=''; k=null; st=null; drawCovers(); show(); return; } marks().c.push(r); }
+      drawCovers(); } k=null; st=null; }
   ink.onpointerup=up; ink.onpointercancel=up;
 })();
 function setTool(t){ tool=(tool===t)?'':t; ui(); }
@@ -237,13 +255,34 @@ function setTool(t){ tool=(tool===t)?'':t; ui(); }
 /* ── 단추와 글쇠 ── */
 $('bOpen').onclick=$('empty').onclick=function(){ $('fi').click(); };
 $('fi').onchange=function(){ addFiles(this.files); this.value=''; };
-$('sDoc').onchange=function(){ cur=Number(this.value); page=0; show(); };
+$('sDoc').onchange=function(){ cur=Number(this.value); page=0; focus=null; show(); };
 $('bPrev').onclick=$('nvL').onclick=function(){ go(page-1); };
 $('bNext').onclick=$('nvR').onclick=function(){ go(page+1); };
-$('bFitP').onclick=function(){ fit='page'; zoom=1; show(); };
-$('bFitW').onclick=function(){ fit='width'; zoom=1; show(); };
-$('bZi').onclick=function(){ zoom=Math.min(5,zoom*1.2); show(); };
-$('bZo').onclick=function(){ zoom=Math.max(.3,zoom/1.2); show(); };
+$('bFitP').onclick=function(){ fit='page'; zoom=1; focus=null; show(); };
+$('bFitW').onclick=function(){ fit='width'; zoom=1; focus=null; show(); };
+$('bZi').onclick=function(){ focus=null; zoom=Math.min(5,zoom*1.2); show(); };
+$('bZo').onclick=function(){ focus=null; zoom=Math.max(.3,zoom/1.2); show(); };
+$('bZs').onclick=function(){ if(focus){ focus=null; show(); } else if(D()) setTool('zoom'); };
+/* ── 쪽 목록 ── */
+function thDraw(el,i){
+  var d=thFor; if(!d||el.dataset.done) return; el.dataset.done='1';
+  var put=function(n){ el.insertBefore(n,el.firstChild); };
+  if(d.kind==='pdf'){ d.pdf.getPage(i+1).then(function(p){ var v=p.getViewport({scale:1}); v=p.getViewport({scale:320/v.width}); var c=document.createElement('canvas'); c.width=Math.round(v.width); c.height=Math.round(v.height); put(c); return p.render({canvasContext:c.getContext('2d'),viewport:v}).promise; }).catch(function(){}); }
+  else if(d.kind==='img'){ var im=new Image(); im.src=d.url; put(im); }
+  else if(d.kind==='xls'){ var n=document.createElement('div'); n.className='nm'; n.textContent=d.sheets[i].name; put(n); }
+  else { pageSize(d,i).then(function(z){ var t=document.createElement('div'); t.innerHTML=d.svg[i]; var e=t.querySelector('svg'); if(!e) return; if(!e.getAttribute('viewBox')) e.setAttribute('viewBox','0 0 '+z.w+' '+z.h); e.removeAttribute('width'); e.removeAttribute('height'); put(e); }).catch(function(){}); }
+}
+function thSync(){
+  var t=$('th'), d=D(); if(t.hidden||!d) return;
+  if(thFor!==d){ thFor=d; if(thIO) thIO.disconnect(); t.innerHTML='';
+    thIO=new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting){ thIO.unobserve(x.target); thDraw(x.target,Number(x.target.dataset.i)); } }); },{root:t,rootMargin:'300px'});
+    for(var i=0;i<d.n;i++){ var e=document.createElement('div'); e.className='thi'; e.dataset.i=i; e.innerHTML='<b>'+(i+1)+'</b>'; t.appendChild(e); thIO.observe(e); }
+  }
+  t.querySelectorAll('.thi').forEach(function(e){ var c=Number(e.dataset.i)===page; e.classList.toggle('cur',c); if(c) e.scrollIntoView({block:'nearest'}); });
+}
+$('th').onclick=function(e){ var x=e.target.closest&&e.target.closest('.thi'); if(x) go(Number(x.dataset.i)); };
+function thToggle(){ var t=$('th'); t.hidden=!t.hidden; document.body.classList.toggle('th',!t.hidden); $('bTh').setAttribute('aria-pressed',!t.hidden); if(D()) show(); }
+$('bTh').onclick=thToggle;
 $('bPen').onclick=function(){ setTool('pen'); };
 $('bErs').onclick=function(){ setTool('erase'); };
 $('bCov').onclick=function(){ setTool('cover'); };
@@ -263,7 +302,8 @@ document.addEventListener('keydown',function(e){
   else if(k==='ArrowLeft'||k==='PageUp'||k==='Backspace'){ e.preventDefault(); go(page-1); }
   else if(k==='Home'){ go(0); } else if(k==='End'){ go(d.n-1); }
   else if(k==='+'||k==='='){ $('bZi').click(); } else if(k==='-'){ $('bZo').click(); }
-  else if(k==='f'||k==='F'){ fsToggle(); } else if(k==='Escape'&&tool){ tool=''; ui(); }
+  else if(k==='f'||k==='F'){ fsToggle(); } else if(k==='Escape'&&(tool||focus)){ tool=''; if(focus){ focus=null; show(); } else ui(); }
+  else if(k==='t'||k==='T'){ thToggle(); } else if(k==='z'||k==='Z'){ $('bZs').click(); }
 });
 /* 한 쪽 맞춤에서 굴릴 곳이 없으면 휠로 쪽 넘기기 */
 var wheelT=0; $('stage').addEventListener('wheel',function(e){ var s=$('stage'); if(!D()||e.ctrlKey||s.scrollHeight>s.clientHeight+2) return; var n=Date.now(); if(n-wheelT<350) return; wheelT=n; go(page+(e.deltaY>0?1:-1)); },{passive:true});
