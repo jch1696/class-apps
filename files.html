@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko" data-subject="cc" data-rv="a0635b02"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>사진·PDF 도구</title>
+<title>문서·사진 도구</title>
 <link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="theme-cc.css">
@@ -45,10 +45,15 @@
 .pg .ac{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .pg .ac button{min-height:34px;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;font-size:16px;padding:0}
 .pg .ac button:disabled{opacity:.3;cursor:default}
+.hs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:16px;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px}
+.hs u{cursor:pointer;color:var(--accent);margin-left:auto}
+.msg{background:#FEF3C7;border-radius:12px;padding:10px 14px;font-size:17px}.msg.err{background:#FDECEA;color:#8F2018}.msg.ok{background:#EAF5EF;color:#1F5C45}
+.fi.hw{grid-template-columns:auto minmax(0,1fr) auto auto auto}.fi.hw .no{color:var(--muted);min-width:22px;text-align:center}
+@media (max-width:560px){.fi.hw{grid-template-columns:auto minmax(0,1fr) auto auto auto}.fi.hw .nm{grid-column:auto}}
 [hidden]{display:none!important}
 </style></head><body>
 <div class="wrap">
-  <div class="top"><h1>🗜️ 사진·PDF 도구</h1><a class="home" href="./">← 앱 모음</a></div>
+  <div class="top"><h1>🗜️ 문서·사진 도구</h1><a class="home" href="./">← 앱 모음</a></div>
   <div class="safe">🔒 파일은 이 컴퓨터 안에서만 처리해요. 어디에도 올리지 않아요.</div>
   <div class="warn safe" id="libWarn" hidden style="background:#FDECEA;border-color:#F3B8B2;color:#8F2018;margin-top:10px">필요한 부품을 내려받지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</div>
   <section class="pn" style="margin-top:14px"><h2>① 할 일</h2><div class="its" id="its"></div></section>
@@ -74,8 +79,10 @@
   </div></section>
 
   <!-- PDF 합치기·쪽 정리 -->
-  <section class="pn" id="p-pgs" hidden><h2>② PDF 합치기·쪽 정리</h2><div class="ops">
-    <label class="dz" data-k="pgs"><input type="file" id="fPgs" accept="application/pdf,.pdf,image/*" multiple hidden>📂 PDF나 사진을 끌어다 놓거나 눌러서 고르기<small>넣은 순서대로 이어 붙어요. 더 넣으면 뒤에 붙어요.</small></label>
+  <section class="pn" id="p-pgs" hidden><h2>② 합치기·쪽 정리</h2><div class="ops">
+    <div class="hs" id="hsPgs"></div>
+    <label class="dz" data-k="pgs"><input type="file" id="fPgs" accept="application/pdf,.pdf,image/*,.hwp,.hwpx" multiple hidden>📂 PDF, 사진, 한글 파일을 끌어다 놓거나 눌러서 고르기<small>넣은 순서대로 이어 붙어요. 더 넣으면 뒤에 붙어요. 한글 파일은 PDF로 바꿔서 넣어요.</small></label>
+    <div class="msg" id="pgsMsg" hidden></div>
     <div class="line" id="pgsBar" hidden><span class="sum" id="pgsSum"></span></div>
     <div class="line" id="pgsBtns" hidden><button class="b pri" onclick="pgsSave(false)">💾 PDF로 저장</button><button class="b" id="pgsSelSave" onclick="pgsSave(true)">고른 쪽만 저장</button><button class="b" id="pgsSelDel" onclick="pgsDelSel()">고른 쪽 지우기</button><button class="b ghost" onclick="pgsClear()">모두 지우기</button></div>
     <div class="line" id="pgsNum" hidden style="gap:14px;align-items:flex-end">
@@ -85,6 +92,17 @@
     </div>
     <div class="pgs" id="pgsGrid"></div>
     <div class="note" id="pgsTip" hidden>쪽을 끌어서 순서를 바꿔요. 그림을 누르면 골라져요. ◀ ▶ 옮기기 · ↻ 돌리기 · ✕ 빼기</div>
+  </div></section>
+
+  <!-- 한글 파일끼리 합치기 -->
+  <section class="pn" id="p-hwp" hidden><h2>② 한글 파일끼리 합치기</h2><div class="ops">
+    <div class="hs" id="hsHwp"></div>
+    <label class="dz" data-k="hwp"><input type="file" id="fHwp" accept=".hwp,.hwpx" multiple hidden>📂 한글 파일을 끌어다 놓거나 눌러서 고르기<small>넣은 순서대로 이어 붙어요. 결과도 한글 파일이에요.</small></label>
+    <div class="fl" id="hwpList"></div>
+    <div class="line" id="hwpBtns" hidden style="gap:14px;align-items:flex-end"><div><label class="lb" for="hwpNm">파일 이름</label><input id="hwpNm" value="합친 문서" maxlength="80" style="width:240px;font-size:17px;padding:9px 11px;border:2px solid var(--line);border-radius:10px;font-family:inherit"></div>
+      <button class="b pri" id="hwpGo" onclick="hwpRun()">📎 한글 파일 하나로 합치기</button><button class="b ghost" onclick="hwpClear()">모두 지우기</button></div>
+    <div class="msg" id="hwpMsg" hidden></div>
+    <div class="note">쪽 모양은 파일마다 그대로예요. 이 컴퓨터의 한글 프로그램이 합쳐요.<br>PDF로 받거나 쪽을 골라 정리하려면 「합치기·쪽 정리」에 한글 파일을 넣으세요.</div>
   </div></section>
 </div>
 <script src="cc.js"></script>
@@ -97,7 +115,9 @@ var PJ='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
 var LIB_OK=!!(window.PDFLib&&window.pdfjsLib&&window.JSZip);
 if(LIB_OK) pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+'build/pdf.worker.min.js'; else $('libWarn').hidden=false;
 var S=CC.get(KEY,null)||{};
-if(['img','shr','pgs'].indexOf(S.mode)<0) S.mode='img';
+var MODES=['img','shr','pgs','hwp'];
+if(MODES.indexOf(S.mode)<0) S.mode='img';
+if(MODES.indexOf(location.hash.slice(1))>=0) S.mode=location.hash.slice(1);   /* 옛 「문서 합치기」 주소에서 넘어올 때 */
 if([0,2560,1920,1280,800].indexOf(S.imgMax)<0) S.imgMax=1920;
 if(!{h:1,m:1,l:1}[S.imgQ]) S.imgQ='m';
 if(!{h:1,m:1,l:1}[S.shrLv]) S.shrLv='m';
@@ -111,6 +131,7 @@ function fmt(n){ return n<1024?n+'B':n<1048576?Math.round(n/1024)+'KB':(n/104857
 function pct(a,b){ return a?Math.round((1-b/a)*100):0; }
 function stem(n){ return String(n).replace(/\.[^.\/\\]+$/,''); }
 function isPdf(f){ return f.type==='application/pdf'||/\.pdf$/i.test(f.name); }
+function isHwp(f){ return /\.(hwp|hwpx)$/i.test(f.name); }
 function isImg(f){ return /^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name); }
 function dl(blob,name){ window._last={blob:blob,name:name}; var a=document.createElement('a'), u=URL.createObjectURL(blob); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },5000); }
 function say(msg){ var m=CC.modal('<div style="font-size:18px;white-space:pre-line">'+esc(msg)+'</div><div class="line end"><button class="b pri" id="sayOk">확인</button></div>'); m.querySelector('#sayOk').onclick=m.close; }
@@ -133,6 +154,29 @@ async function jpegsToPdf(list){
   for(var i=0;i<list.length;i++){ var im=await doc.embedJpg(await list[i].blob.arrayBuffer()), s=842/Math.max(list[i].w,list[i].h), pg=doc.addPage([list[i].w*s,list[i].h*s]);
     pg.drawImage(im,{x:0,y:0,width:list[i].w*s,height:list[i].h*s}); }
   return await doc.save(); }
+
+/* ---------- 한글 도우미: 이 컴퓨터 안(127.0.0.1)에서만 도는 작은 프로그램. 한글 파일을 이 컴퓨터의 한글 프로그램으로 다룬다 ---------- */
+var HELP='http://127.0.0.1:17654/', helpOk=false, helpV=0, helpPerm='', helpWait='한글 도우미를 찾는 중…';
+async function helperCheck(){
+  helpPerm=''; try{ helpPerm=(await navigator.permissions.query({name:'local-network-access'})).state; }catch(e){ try{ helpPerm=(await navigator.permissions.query({name:'loopback-network'})).state; }catch(e2){} }
+  if(helpPerm==='denied'){ helpOk=false; helpWait=''; hsPaint(); return; }
+  try{ var c=new AbortController(), t=helpPerm==='prompt'?0:setTimeout(function(){ c.abort(); },1500);
+    if(helpPerm==='prompt'){ helpWait='브라우저가 물으면 「허용」을 눌러 주세요'; hsPaint(); }
+    var r=await fetch(HELP+'ping',{signal:c.signal}); clearTimeout(t); var j=await r.json(); helpOk=!!j.ok; helpV=j.v||0; }catch(e){ helpOk=false; }
+  helpWait=''; hsPaint(); }
+function helpText(){
+  if(helpWait) return helpWait;
+  if(helpPerm==='denied') return '⚪ 브라우저가 도우미 연결을 막고 있어요. 주소창 왼쪽 단추에서 「로컬 네트워크 액세스」를 허용해 주세요.';
+  if(!helpOk) return '⚪ 한글 도우미가 없어요. 한글 파일을 넣으려면 도우미가 필요해요.';
+  if(helpV<4) return '🟡 옛 도우미예요. 한글 파일끼리 합치려면 새로 받아 주세요.';
+  return '🟢 한글 도우미가 켜져 있어요.'; }
+function hsPaint(){ ['hsPgs','hsHwp'].forEach(function(id){ $(id).innerHTML='<span>'+esc(helpText())+'</span><u role="button" tabindex="0" onclick="helpInfo()">도우미 안내</u>'; }); hwpPaint(); }
+function helpInfo(){ var m=CC.modal('<h2>한글 도우미</h2><div class="msg">'+esc(helpText())+'</div>'+
+  '<div style="font-size:17px;line-height:1.6;margin-top:8px">한글 파일을 다루려면 이 컴퓨터의 한글 프로그램을 써야 해요. 도우미가 그 일을 합니다.<ol style="margin:8px 0"><li><a href="hwp-helper.zip" download>도우미 내려받기</a></li><li>압축을 풀고 <b>install.cmd</b>를 두 번 누르기</li><li>이 화면을 새로고침하기</li></ol></div>'+
+  '<div class="note">윈도우가 경고하면 「추가 정보」를 누른 뒤 「실행」을 눌러요. 허락을 묻는 창이 뜨면 「예」를 눌러요.<br>사진과 PDF만 다룰 때는 도우미가 없어도 돼요.</div><div class="line end"><button class="b pri" id="hiOk">닫기</button></div>'); m.querySelector('#hiOk').onclick=m.close; }
+function helpPost(path,body){ return fetch(HELP+path,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:body||new Uint8Array(0)}); }
+function note(id,t,cls){ var m=$(id); m.hidden=!t; m.className='msg'+(cls?' '+cls:''); m.textContent=t||''; }
+var helpP=null;
 
 /* ---------- ① 사진 줄이기 ---------- */
 var IQ={h:.85,m:.7,l:.5}, imgs=[], imgRun=0, iid=0;
@@ -211,16 +255,26 @@ async function shrRun(){ if(shrBusy) return; shrBusy=true; var lv=LV[S.shrLv];
 
 /* ---------- ③ PDF 합치기·쪽 정리 ---------- */
 var pages=[], pgid=0, thBusy=false, dragId=0;
-async function pgsAdd(files){ var bad=[];
+async function pgsAdd(files){ var bad=[], noHelp=[], hwpBad=[];
   for(var i=0;i<files.length;i++){ var f=files[i];
     try{ var bytes;
       if(isPdf(f)) bytes=new Uint8Array(await f.arrayBuffer());
+      else if(isHwp(f)){   /* 한글 파일은 도우미가 PDF로 바꿔 준다 */
+        if(helpP) await helpP; if(!helpOk){ noHelp.push(f.name); continue; }
+        note('pgsMsg','한글 파일을 PDF로 바꾸는 중… '+f.name);
+        var r=null; try{ r=await helpPost('convert/'+(/x$/i.test(f.name)?'hwpx':'hwp'),await f.arrayBuffer()); }catch(e){}
+        if(!r||!r.ok){ hwpBad.push(f.name); continue; }
+        bytes=new Uint8Array(await r.arrayBuffer()); }
       else if(isImg(f)) bytes=await jpegsToPdf([await toJpeg(f,2400,.85)]);
       else { bad.push(f.name); continue; }
       var d={name:f.name,bytes:bytes,pj:await openPdf(bytes),lib:null};
       for(var k=0;k<d.pj.numPages;k++) pages.push({id:++pgid,d:d,i:k,rot:0,sel:false,th:''}); }
     catch(e){ bad.push(f.name); } }
-  if(bad.length) say('열 수 없는 파일이에요 (암호가 걸렸거나 깨진 파일).\n'+bad.join('\n'));
+  note('pgsMsg','');
+  var out=[]; if(noHelp.length) out.push('한글 파일은 한글 도우미가 있어야 넣을 수 있어요. 위의 「도우미 안내」를 눌러 보세요.\n'+noHelp.join('\n'));
+  if(hwpBad.length) out.push('한글이 PDF로 바꾸지 못했어요 (암호가 걸렸는지 확인해 주세요).\n'+hwpBad.join('\n'));
+  if(bad.length) out.push('열 수 없는 파일이에요 (암호가 걸렸거나 깨진 파일).\n'+bad.join('\n'));
+  if(out.length) say(out.join('\n\n'));
   pgsPaint(); pgsThumbs(); }
 async function pgsThumbs(){ if(thBusy) return; thBusy=true;
   for(;;){ var p=pages.filter(function(x){ return !x.th; })[0]; if(!p) break;
@@ -278,28 +332,55 @@ async function pgsSave(only){ var list=only?pages.filter(function(p){ return p.s
   g.addEventListener('drop',function(e){ if(!dragId) return; var el=pg(e); e.preventDefault(); e.stopPropagation(); if(!el) return; var to=+el.dataset.id, a=pgsIdx(dragId), b=pgsIdx(to); dragId=0; if(a<0||b<0||a===b) return;
     var p=pages.splice(a,1)[0]; pages.splice(b,0,p); pgsPaint(); }); })();
 
+/* ---------- ④ 한글 파일끼리 합치기 ---------- 도우미가 첫 파일 뒤에 나머지를 차례대로 끼워 넣는다 */
+var hws=[], hwid=0, hwpBusy=false;
+function hwpAdd(files){ var bad=0; [].forEach.call(files,function(f){ if(isHwp(f)) hws.push({id:++hwid,file:f,ext:/x$/i.test(f.name)?'hwpx':'hwp'}); else bad++; });
+  if(bad) say('한글 파일(hwp, hwpx)이 아닌 파일 '+bad+'개는 넣지 않았어요.\nPDF나 사진과 섞으려면 「합치기·쪽 정리」를 쓰세요.'); note('hwpMsg',''); hwpPaint(); }
+function hwpPaint(){ var n=hws.length, d=hwpBusy?'disabled ':'';
+  $('hwpList').innerHTML=hws.map(function(it,i){ return '<div class="fi hw"><span class="no">'+(i+1)+'</span><span class="nm" title="'+esc(it.file.name)+'">'+esc(it.file.name)+'</span>'+
+    '<button class="x2" '+(i?d:'disabled ')+'aria-label="위로" onclick="hwpAct('+it.id+',\'u\')">▲</button><button class="x2" '+(i<n-1?d:'disabled ')+'aria-label="아래로" onclick="hwpAct('+it.id+',\'d\')">▼</button>'+
+    '<button class="x2" '+d+'aria-label="'+esc(it.file.name)+' 빼기" onclick="hwpAct('+it.id+',\'x\')">✕</button></div>'; }).join('');
+  $('hwpBtns').hidden=!n; $('hwpGo').disabled=hwpBusy||n<2||!helpOk||helpV<4;
+  $('hwpGo').textContent=hwpBusy?'합치는 중…':'📎 한글 파일 하나로 합치기';
+  $('hwpGo').title=n<2?'두 개 넘게 넣어 주세요':!helpOk?'한글 도우미가 필요해요':helpV<4?'새 도우미를 받아 주세요':''; }
+function hwpAct(id,a){ if(hwpBusy) return; var i=-1; hws.forEach(function(x,k){ if(x.id===id) i=k; }); if(i<0) return; var it=hws[i];
+  if(a==='x') hws.splice(i,1); else { var j=a==='u'?i-1:i+1; if(j<0||j>=hws.length) return; hws[i]=hws[j]; hws[j]=it; } hwpPaint(); }
+function hwpClear(){ if(hwpBusy) return; hws=[]; note('hwpMsg',''); hwpPaint(); }
+async function hwpRun(){ if(hwpBusy||hws.length<2) return; hwpBusy=true; hwpPaint(); var n=hws.length;
+  try{ var r=await helpPost('merge/start'); if(!r.ok) throw new Error('도우미가 대답하지 않아요.');
+    for(var i=0;i<n;i++){ note('hwpMsg',(i+1)+' / '+n+' 보내는 중… '+hws[i].file.name); r=await helpPost('merge/add/'+hws[i].ext,await hws[i].file.arrayBuffer());
+      if(!r.ok) throw new Error(r.status===413?'파일이 너무 크거나 많아요: '+hws[i].file.name:'도우미가 이 파일을 받지 못했어요: '+hws[i].file.name); }
+    note('hwpMsg','한글 프로그램으로 합치는 중…'); r=await helpPost('merge/done');
+    if(!r.ok){ var why=''; try{ why=(await r.json()).msg||''; }catch(e){} throw new Error('한글이 합치지 못했어요. '+(why?'까닭: '+why:'암호가 걸린 파일이 있는지 확인해 주세요.')); }
+    var ab=await r.arrayBuffer(), hd=new Uint8Array(ab,0,2), ext=(hd[0]===0x50&&hd[1]===0x4B)?'hwpx':'hwp';
+    var nm=($('hwpNm').value||'').trim().replace(/[\\/:*?"<>|]/g,'').replace(/\.(pdf|hwpx|hwp)$/i,'')||'합친 문서';
+    dl(new Blob([ab],{type:'application/octet-stream'}),nm+'.'+ext);
+    note('hwpMsg','✅ 다 됐어요. 파일 '+n+'개를 차례대로 이었어요.'+(ext==='hwp'?' (HWPX로 저장이 안 되어 HWP로 저장했어요.)':''),'ok'); }
+  catch(e){ note('hwpMsg','❗ '+(e.message==='Failed to fetch'?'도우미와 이어지지 않았어요. 도우미가 켜져 있는지 확인해 주세요.':(e.message||e)),'err'); }
+  hwpBusy=false; hwpPaint(); }
+
 /* ---------- 파일 넣기 ---------- */
-var ADD={img:imgAdd,shr:shrAdd,pgs:pgsAdd};
+var ADD={img:imgAdd,shr:shrAdd,pgs:pgsAdd,hwp:hwpAdd};
 [].forEach.call(document.querySelectorAll('.dz'),function(z){ var k=z.dataset.k, inp=z.querySelector('input');
-  inp.addEventListener('change',function(){ if(!LIB_OK) return; var fs=[].slice.call(inp.files); inp.value=''; if(fs.length) ADD[k](fs); });
+  inp.addEventListener('change',function(){ if(!LIB_OK&&k!=='hwp') return; var fs=[].slice.call(inp.files); inp.value=''; if(fs.length) ADD[k](fs); });
   z.addEventListener('dragover',function(e){ if(dragId) return; e.preventDefault(); z.classList.add('on'); });
   z.addEventListener('dragleave',function(){ z.classList.remove('on'); });
-  z.addEventListener('drop',function(e){ e.preventDefault(); z.classList.remove('on'); if(!LIB_OK||dragId) return; var fs=[].slice.call(e.dataTransfer.files||[]); if(fs.length) ADD[k](fs); }); });
+  z.addEventListener('drop',function(e){ e.preventDefault(); z.classList.remove('on'); if((!LIB_OK&&k!=='hwp')||dragId) return; var fs=[].slice.call(e.dataTransfer.files||[]); if(fs.length) ADD[k](fs); }); });
 /* 칸 밖에 떨어뜨려도 브라우저가 파일을 열어 버리지 않게 */
 window.addEventListener('dragover',function(e){ e.preventDefault(); });
 window.addEventListener('drop',function(e){ e.preventDefault(); });
 
 function setMode(m){ S.mode=m; save(); ui(); }
 function ui(){
-  $('its').innerHTML=[['img','🖼️','사진 용량 줄이기'],['shr','🗜️','PDF 용량 줄이기'],['pgs','📚','PDF 합치기·쪽 정리']].map(function(o){ return '<button aria-pressed="'+(S.mode===o[0])+'" onclick="setMode(\''+o[0]+'\')">'+o[1]+' '+o[2]+'</button>'; }).join('');
-  ['img','shr','pgs'].forEach(function(k){ $('p-'+k).hidden=S.mode!==k; });
+  $('its').innerHTML=[['img','🖼️','사진 용량 줄이기'],['shr','🗜️','PDF 용량 줄이기'],['pgs','📚','합치기·쪽 정리'],['hwp','📎','한글 파일끼리 합치기']].map(function(o){ return '<button aria-pressed="'+(S.mode===o[0])+'" onclick="setMode(\''+o[0]+'\')">'+o[1]+' '+o[2]+'</button>'; }).join('');
+  MODES.forEach(function(k){ $('p-'+k).hidden=S.mode!==k; });
   $('imgMax').innerHTML=seg(S.imgMax,[[0,'원래 크기'],[2560,'크게'],[1920,'보통'],[1280,'작게'],[800,'아주 작게']],'setImgMax');
   $('imgQ').innerHTML=seg(S.imgQ,[['h','좋게'],['m','보통'],['l','낮게']],'setImgQ');
   $('numPos').innerHTML=seg(S.numPos,[['','넣지 않기'],['c','아래 가운데'],['r','아래 오른쪽']],'setNumPos');
   $('numFmt').innerHTML=seg(S.numFmt,[['n','3'],['d','- 3 -'],['t','3 / 10']],'setNumFmt');
   $('numMore').hidden=!S.numPos; if(document.activeElement!==$('numStart')) $('numStart').value=S.numStart;
   $('shrLv').innerHTML=seg(S.shrLv,Object.keys(LV).map(function(k){ return [k,LV[k][2]]; }),'setShrLv'); }
-ui();
+ui(); hsPaint(); helpP=helperCheck();
 </script>
 <script src="zoom.js"></script>
 <script src="visit.js" async></script>
