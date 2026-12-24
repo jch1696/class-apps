@@ -1,6 +1,7 @@
 ﻿# 수업 앱 「자료 띄우기」 도우미
 # 이 컴퓨터 안(127.0.0.1)에서만 듣는다. 받은 한글 파일을 이 컴퓨터의 한글 프로그램으로 PDF로 바꿔 돌려준다.
-# 받은 파일과 만든 PDF는 임시 폴더에 잠깐 두었다가 바로 지운다. 밖으로 보내는 것은 없다.
+# 「문서 합치기」에서는 받은 한글 파일 여러 개를 차례대로 이어 붙여 한글(HWPX) 파일 하나로 돌려준다.
+# 받은 파일과 만든 파일은 임시 폴더에 잠깐 두었다가 바로 지운다. 밖으로 보내는 것은 없다.
 param([int]$Port = 17654)
 $ErrorActionPreference = 'Stop'
 $Allow = @('https://jch1696.github.io')
@@ -63,6 +64,44 @@ function Convert-Hwp([byte[]]$data, [string]$ext) {
   } finally { Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# 문서 합치기: 첫 파일을 열고, 나머지를 문서 끝에 차례대로 끼워 넣는다(쪽 모양은 파일마다 그대로)
+$script:mdir = $null; $script:mcount = 0; $script:mbytes = 0
+function Merge-Reset {
+  if ($script:mdir) { Remove-Item -Path $script:mdir -Recurse -Force -ErrorAction SilentlyContinue }
+  $script:mdir = $null; $script:mcount = 0; $script:mbytes = 0
+}
+function Merge-Add([byte[]]$data, [string]$ext) {
+  if (-not $script:mdir) { $script:mdir = Join-Path ([IO.Path]::GetTempPath()) ('hwpmerge_' + [Guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $script:mdir | Out-Null }
+  $script:mcount++; $script:mbytes += $data.Length
+  [IO.File]::WriteAllBytes((Join-Path $script:mdir (('{0:d3}' -f $script:mcount) + '.' + $ext)), $data)
+}
+function Merge-Hwp {
+  $files = @(Get-ChildItem -Path $script:mdir -File | Where-Object { $_.Name -match '^\d{3}\.hwpx?$' } | Sort-Object Name)
+  if ($files.Count -lt 1) { throw '합칠 파일이 없습니다.' }
+  $out = Join-Path $script:mdir 'merged.hwpx'
+  foreach ($try in 1, 2) {
+    try {
+      if (-not $script:hwp) { Start-Hwp }
+      $fmt = 'HWP'; if ($files[0].Extension -eq '.hwpx') { $fmt = 'HWPX' }
+      [void]$script:hwp.Open($files[0].FullName, $fmt, 'forceopen:true')
+      for ($i = 1; $i -lt $files.Count; $i++) {
+        [void]$script:hwp.HAction.Run('MoveDocEnd')
+        $ps = $script:hwp.HParameterSet.HInsertFile
+        [void]$script:hwp.HAction.GetDefault('InsertFile', $ps.HSet)
+        $ps.filename = $files[$i].FullName
+        $ps.KeepSection = 1; $ps.KeepCharshape = 1; $ps.KeepParashape = 1; $ps.KeepStyle = 1
+        if (-not $script:hwp.HAction.Execute('InsertFile', $ps.HSet)) { throw ('끼워 넣지 못했습니다: ' + ($i + 1) + '번째 파일') }
+      }
+      if (Test-Path $out) { Remove-Item $out -Force }
+      [void]$script:hwp.SaveAs($out, 'HWPX', '')
+      Start-Sleep -Milliseconds 400
+      try { [void]$script:hwp.Clear(1) } catch {}
+      if ((Test-Path $out) -and ((Get-Item $out).Length -gt 500)) { return ,[IO.File]::ReadAllBytes($out) }
+      throw '합친 파일이 만들어지지 않았습니다.'
+    } catch { Log ("합치기 실패 " + $try + ": " + $_.Exception.Message); Stop-Hwp; if ($try -eq 2) { throw } }
+  }
+}
+
 function Send-Reply($stream, [int]$code, [string]$ctype, [byte[]]$body, [string]$origin) {
   $text = @{200='OK';204='No Content';400='Bad Request';403='Forbidden';404='Not Found';413='Payload Too Large';500='Internal Server Error'}[$code]
   $h = "HTTP/1.1 $code $text`r`n"
@@ -88,7 +127,7 @@ function Handle($client) {
   $origin = $null; if ($Allow -contains $hd['origin']) { $origin = $hd['origin'] }
   if (-not $origin) { Send-Reply $s 403 'application/json' (Json '{"ok":false}') $null; return }
   if ($method -eq 'OPTIONS') { Send-Reply $s 204 'text/plain' (New-Object byte[] 0) $origin; return }
-  if ($method -eq 'GET' -and $path -eq '/ping') { Send-Reply $s 200 'application/json' (Json '{"ok":true,"app":"hwp2pdf","v":2}') $origin; return }
+  if ($method -eq 'GET' -and $path -eq '/ping') { Send-Reply $s 200 'application/json' (Json '{"ok":true,"app":"hwp2pdf","v":3,"merge":true}') $origin; return }
   if ($method -eq 'POST' -and ($path -eq '/convert/hwp' -or $path -eq '/convert/hwpx')) {
     $len = 0; [void][int]::TryParse($hd['content-length'], [ref]$len)
     if ($len -le 0 -or $len -gt $MaxBytes) { Send-Reply $s 413 'application/json' (Json '{"ok":false}') $origin; return }
@@ -102,6 +141,26 @@ function Handle($client) {
     } catch { Log ("오류: " + $_.Exception.Message); Send-Reply $s 500 'application/json' (Json '{"ok":false}') $origin }
     return
   }
+  if ($method -eq 'POST' -and $path -eq '/merge/start') { Merge-Reset; Send-Reply $s 200 'application/json' (Json '{"ok":true}') $origin; return }
+  if ($method -eq 'POST' -and ($path -eq '/merge/add/hwp' -or $path -eq '/merge/add/hwpx')) {
+    $len = 0; [void][int]::TryParse($hd['content-length'], [ref]$len)
+    if ($len -le 0 -or $len -gt $MaxBytes -or $script:mcount -ge 60 -or ($script:mbytes + $len) -gt 300MB) { Send-Reply $s 413 'application/json' (Json '{"ok":false}') $origin; return }
+    $body = New-Object byte[] $len; $have = $all.Length - ($hEnd + 4); if ($have -gt $len) { $have = $len }
+    if ($have -gt 0) { [Array]::Copy($all, $hEnd + 4, $body, 0, $have) }
+    while ($have -lt $len) { $n = $s.Read($body, $have, $len - $have); if ($n -le 0) { return }; $have += $n }
+    try { Merge-Add $body ($path -split '/')[-1]; Send-Reply $s 200 'application/json' (Json ('{"ok":true,"n":' + $script:mcount + '}')) $origin }
+    catch { Log ("오류: " + $_.Exception.Message); Send-Reply $s 500 'application/json' (Json '{"ok":false}') $origin }
+    return
+  }
+  if ($method -eq 'POST' -and $path -eq '/merge/done') {
+    try {
+      $t = Get-Date; $n = $script:mcount; $r = Merge-Hwp
+      Log ("합치기 " + $n + "개 → " + $r.Length + " 바이트, " + [math]::Round(((Get-Date) - $t).TotalSeconds, 1) + "초")
+      Send-Reply $s 200 'application/octet-stream' $r $origin
+    } catch { Log ("오류: " + $_.Exception.Message); Send-Reply $s 500 'application/json' (Json '{"ok":false}') $origin }
+    finally { Merge-Reset }
+    return
+  }
   Send-Reply $s 404 'application/json' (Json '{"ok":false}') $origin
 }
 
@@ -113,4 +172,4 @@ try {
     $c = $listener.AcceptTcpClient()
     try { Handle $c } catch { Log ("처리 오류: " + $_.Exception.Message) } finally { $c.Close() }
   }
-} finally { Stop-Hwp; $listener.Stop() }
+} finally { Merge-Reset; Stop-Hwp; $listener.Stop() }
