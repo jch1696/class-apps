@@ -33,7 +33,7 @@ function Start-Hwp {
     $exe = Find-HwpExe; if (-not $exe) { throw '한글 프로그램을 찾지 못했습니다.' }
     $script:proc = Start-Process -FilePath $exe -ArgumentList '-Automation' -PassThru
     Start-Sleep -Seconds 6
-    $script:hwp = New-Object -ComObject HWPFrame.HwpObject
+    try { $script:hwp = New-Object -ComObject HWPFrame.HwpObject } catch { throw '이 컴퓨터에 한글 자동화가 등록되어 있지 않습니다. 도우미를 새로 받아 install.cmd를 다시 실행하고, 허락 창에서 「예」를 눌러 주세요.' }
   }
   # 보안 모듈(한글 자동화용, 따로 깔아야 함)이 등록된 컴퓨터인지 본다
   $quiet = $false

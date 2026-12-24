@@ -10,6 +10,18 @@ $hasHwp = $false
 try { $null = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Hwp.exe' -ErrorAction Stop; $hasHwp = $true } catch {}
 if (-not $hasHwp) { foreach ($r in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) { if ($r -and ((Test-Path (Join-Path $r 'Hnc')) -or (Test-Path (Join-Path $r 'HNC')))) { $hasHwp = $true } } }
 if (-not $hasHwp) { Write-Host '  이 컴퓨터에서 한글 프로그램을 찾지 못했습니다. 설치하지 않고 끝냅니다.' -ForegroundColor Yellow; return }
+# 한글 자동화(HWPFrame.HwpObject)가 윈도우에 등록되어 있지 않으면 등록한다. 관리자 허락 창이 한 번 뜬다
+$reg = $false; try { $reg = [bool][type]::GetTypeFromProgID('HWPFrame.HwpObject') } catch {}
+if (-not $reg) {
+  $exe = $null
+  try { $exe = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Hwp.exe' -ErrorAction Stop).'(default)' } catch {}
+  if (-not $exe -or -not (Test-Path $exe)) { foreach ($r in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) { if ($r -and -not $exe) { $f = Get-ChildItem -Path (Join-Path $r 'Hnc') -Filter 'Hwp.exe' -Recurse -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1; if ($f) { $exe = $f.FullName } } } }
+  if ($exe) {
+    Write-Host '  한글 자동화가 등록되어 있지 않아 등록합니다. 허락을 묻는 창이 뜨면 「예」를 눌러 주세요.' -ForegroundColor Yellow
+    try { Start-Process -FilePath $exe -ArgumentList '-regserver' -Verb RunAs -Wait } catch { Write-Host '  등록하지 못했습니다(허락하지 않음).' -ForegroundColor Yellow }
+    Start-Sleep -Seconds 2
+  }
+}
 # 전에 켜 둔 도우미가 있으면 끈다(끄지 않으면 옛 도우미가 계속 돈다)
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*ClassAppsHwpHelper*helper.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 500
