@@ -78,8 +78,8 @@
     <div class="note">쪽마다 그림으로 바꿔서 줄여요. 스캔한 문서나 사진이 많은 PDF에 좋아요.<br>줄인 PDF에서는 글자를 찾거나 복사할 수 없어요. 원래 파일은 그대로 남아요.</div>
   </div></section>
 
-  <!-- PDF 합치기·쪽 정리 -->
-  <section class="pn" id="p-pgs" hidden><h2>② 합치기·쪽 정리</h2><div class="ops">
+  <!-- PDF PDF로 합치기·쪽 정리 -->
+  <section class="pn" id="p-pgs" hidden><h2>② PDF로 합치기·쪽 정리</h2><div class="ops">
     <div class="hs" id="hsPgs"></div>
     <label class="dz" data-k="pgs"><input type="file" id="fPgs" accept="application/pdf,.pdf,image/*,.hwp,.hwpx" multiple hidden>📂 PDF, 사진, 한글 파일을 끌어다 놓거나 눌러서 고르기<small>넣은 순서대로 이어 붙어요. 더 넣으면 뒤에 붙어요. 한글 파일은 PDF로 바꿔서 넣어요.</small></label>
     <div class="msg" id="pgsMsg" hidden></div>
@@ -94,15 +94,15 @@
     <div class="note" id="pgsTip" hidden>쪽을 끌어서 순서를 바꿔요. 그림을 누르면 골라져요. ◀ ▶ 옮기기 · ↻ 돌리기 · ✕ 빼기</div>
   </div></section>
 
-  <!-- 한글 파일끼리 합치기 -->
-  <section class="pn" id="p-hwp" hidden><h2>② 한글 파일끼리 합치기</h2><div class="ops">
+  <!-- 한글 파일로 합치기 -->
+  <section class="pn" id="p-hwp" hidden><h2>② 한글 파일로 합치기</h2><div class="ops">
     <div class="hs" id="hsHwp"></div>
     <label class="dz" data-k="hwp"><input type="file" id="fHwp" accept=".hwp,.hwpx" multiple hidden>📂 한글 파일을 끌어다 놓거나 눌러서 고르기<small>넣은 순서대로 이어 붙어요. 결과도 한글 파일이에요.</small></label>
     <div class="fl" id="hwpList"></div>
     <div class="line" id="hwpBtns" hidden style="gap:14px;align-items:flex-end"><div><label class="lb" for="hwpNm">파일 이름</label><input id="hwpNm" value="합친 문서" maxlength="80" style="width:240px;font-size:17px;padding:9px 11px;border:2px solid var(--line);border-radius:10px;font-family:inherit"></div>
       <button class="b pri" id="hwpGo" onclick="hwpRun()">📎 한글 파일 하나로 합치기</button><button class="b ghost" onclick="hwpClear()">모두 지우기</button></div>
     <div class="msg" id="hwpMsg" hidden></div>
-    <div class="note">쪽 모양은 파일마다 그대로예요. 이 컴퓨터의 한글 프로그램이 합쳐요.<br>PDF로 받거나 쪽을 골라 정리하려면 「합치기·쪽 정리」에 한글 파일을 넣으세요.</div>
+    <div class="note">쪽 모양은 파일마다 그대로예요. 이 컴퓨터의 한글 프로그램이 합쳐요.<br>PDF로 받거나 쪽을 골라 정리하려면 「PDF로 합치기·쪽 정리」에 한글 파일을 넣으세요.</div>
   </div></section>
 </div>
 <script src="cc.js"></script>
@@ -253,7 +253,7 @@ async function shrRun(){ if(shrBusy) return; shrBusy=true; var lv=LV[S.shrLv];
     shrPaint(); }
   shrBusy=false; shrPaint(); }
 
-/* ---------- ③ PDF 합치기·쪽 정리 ---------- */
+/* ---------- ③ PDF PDF로 합치기·쪽 정리 ---------- */
 var pages=[], pgid=0, thBusy=false, dragId=0;
 async function pgsAdd(files){ var bad=[], noHelp=[], hwpBad=[];
   for(var i=0;i<files.length;i++){ var f=files[i];
@@ -332,10 +332,10 @@ async function pgsSave(only){ var list=only?pages.filter(function(p){ return p.s
   g.addEventListener('drop',function(e){ if(!dragId) return; var el=pg(e); e.preventDefault(); e.stopPropagation(); if(!el) return; var to=+el.dataset.id, a=pgsIdx(dragId), b=pgsIdx(to); dragId=0; if(a<0||b<0||a===b) return;
     var p=pages.splice(a,1)[0]; pages.splice(b,0,p); pgsPaint(); }); })();
 
-/* ---------- ④ 한글 파일끼리 합치기 ---------- 도우미가 첫 파일 뒤에 나머지를 차례대로 끼워 넣는다 */
+/* ---------- ④ 한글 파일로 합치기 ---------- 도우미가 첫 파일 뒤에 나머지를 차례대로 끼워 넣는다 */
 var hws=[], hwid=0, hwpBusy=false;
 function hwpAdd(files){ var bad=0; [].forEach.call(files,function(f){ if(isHwp(f)) hws.push({id:++hwid,file:f,ext:/x$/i.test(f.name)?'hwpx':'hwp'}); else bad++; });
-  if(bad) say('한글 파일(hwp, hwpx)이 아닌 파일 '+bad+'개는 넣지 않았어요.\nPDF나 사진과 섞으려면 「합치기·쪽 정리」를 쓰세요.'); note('hwpMsg',''); hwpPaint(); }
+  if(bad) say('한글 파일(hwp, hwpx)이 아닌 파일 '+bad+'개는 넣지 않았어요.\nPDF나 사진과 섞으려면 「PDF로 합치기·쪽 정리」를 쓰세요.'); note('hwpMsg',''); hwpPaint(); }
 function hwpPaint(){ var n=hws.length, d=hwpBusy?'disabled ':'';
   $('hwpList').innerHTML=hws.map(function(it,i){ return '<div class="fi hw"><span class="no">'+(i+1)+'</span><span class="nm" title="'+esc(it.file.name)+'">'+esc(it.file.name)+'</span>'+
     '<button class="x2" '+(i?d:'disabled ')+'aria-label="위로" onclick="hwpAct('+it.id+',\'u\')">▲</button><button class="x2" '+(i<n-1?d:'disabled ')+'aria-label="아래로" onclick="hwpAct('+it.id+',\'d\')">▼</button>'+
@@ -372,7 +372,7 @@ window.addEventListener('drop',function(e){ e.preventDefault(); });
 
 function setMode(m){ S.mode=m; save(); ui(); }
 function ui(){
-  $('its').innerHTML=[['img','🖼️','사진 용량 줄이기'],['shr','🗜️','PDF 용량 줄이기'],['pgs','📚','합치기·쪽 정리'],['hwp','📎','한글 파일끼리 합치기']].map(function(o){ return '<button aria-pressed="'+(S.mode===o[0])+'" onclick="setMode(\''+o[0]+'\')">'+o[1]+' '+o[2]+'</button>'; }).join('');
+  $('its').innerHTML=[['img','🖼️','사진 용량 줄이기'],['shr','🗜️','PDF 용량 줄이기'],['pgs','📚','PDF로 합치기·쪽 정리'],['hwp','📎','한글 파일로 합치기']].map(function(o){ return '<button aria-pressed="'+(S.mode===o[0])+'" onclick="setMode(\''+o[0]+'\')">'+o[1]+' '+o[2]+'</button>'; }).join('');
   MODES.forEach(function(k){ $('p-'+k).hidden=S.mode!==k; });
   $('imgMax').innerHTML=seg(S.imgMax,[[0,'원래 크기'],[2560,'크게'],[1920,'보통'],[1280,'작게'],[800,'아주 작게']],'setImgMax');
   $('imgQ').innerHTML=seg(S.imgQ,[['h','좋게'],['m','보통'],['l','낮게']],'setImgQ');
