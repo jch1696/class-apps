@@ -84,7 +84,7 @@ async function helperCheck(){
 function helpText(){
   if(helpPerm==='denied') return '⚪ 브라우저가 도우미 연결을 막고 있어요. 주소창 왼쪽 단추에서 「로컬 네트워크 액세스」를 허용해 주세요.';
   if(!helpOk) return '⚪ 한글 도우미가 없어요. PDF와 사진만 합칠 수 있어요.';
-  if(helpV<3) return '🟡 옛 도우미예요. PDF로 합치기만 됩니다. 한글로 합치려면 새로 받아 주세요.';
+  if(helpV<4) return '🟡 옛 도우미예요. PDF로 합치기만 됩니다. 한글로 합치려면 새로 받아 주세요.';
   return '🟢 한글 도우미가 켜져 있어요.';
 }
 function paintHelp(){ $('hsT').textContent=helpText(); $('hNow').textContent=helpText(); paint(); }
@@ -102,9 +102,9 @@ function paint(){
   var why=[];
   $('bPdf').disabled=busy||items.length<1||(hasHwp&&!helpOk);
   if(hasHwp&&!helpOk) why.push('한글 파일이 들어 있어 도우미가 필요합니다.');
-  $('bHwp').disabled=busy||items.length<2||!allHwp||!helpOk||helpV<3;
+  $('bHwp').disabled=busy||items.length<2||!allHwp||!helpOk||helpV<4;
   if(items.length&&!allHwp) why.push('한글(HWPX)로 합치기는 한글 파일만 넣었을 때 됩니다.');
-  else if(allHwp&&helpOk&&helpV<3) why.push('한글(HWPX)로 합치려면 새 도우미를 받아 주세요.');
+  else if(allHwp&&helpOk&&helpV<4) why.push('한글(HWPX)로 합치려면 새 도우미를 받아 주세요.');
   $('why').textContent=why.join(' ');
 }
 $('list').onclick=function(e){ var b=e.target.closest('button'); if(!b||busy) return; var i=+b.closest('li').dataset.i, a=b.dataset.a;
@@ -146,8 +146,10 @@ $('bHwp').onclick=function(){ run(async function(){
   var n=items.length, post=function(p,body){ return fetch(HELP+p,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:body||new Uint8Array(0)}); };
   var r=await post('merge/start'); if(!r.ok) throw new Error('도우미가 대답하지 않아요.');
   for(var i=0;i<n;i++){ say((i+1)+' / '+n+' 보내는 중… '+esc(items[i].f.name)); r=await post('merge/add/'+items[i].ext,await items[i].f.arrayBuffer()); if(!r.ok) throw new Error(r.status===413?'파일이 너무 크거나 많아요: '+items[i].f.name:'도우미가 이 파일을 받지 못했어요: '+items[i].f.name); }
-  say('한글 프로그램으로 합치는 중…'); r=await post('merge/done'); if(!r.ok) throw new Error('한글이 합치지 못했어요. 암호가 걸린 파일이 있는지 확인해 주세요.');
-  give(await r.arrayBuffer(),'application/octet-stream',outName('hwpx'),'파일 '+n+'개를 차례대로 이었어요.');
+  say('한글 프로그램으로 합치는 중…'); r=await post('merge/done');
+  if(!r.ok){ var why=''; try{ why=(await r.json()).msg||''; }catch(e){} throw new Error('한글이 합치지 못했어요. '+(why?'까닭: '+why:(helpV<4?'새 도우미를 받아 다시 하면 까닭을 알려 줘요. (위 「도우미 안내」에서 내려받기)':'암호가 걸린 파일이 있는지 확인해 주세요.'))); }
+  var ab=await r.arrayBuffer(), hd=new Uint8Array(ab,0,2), ext=(hd[0]===0x50&&hd[1]===0x4B)?'hwpx':'hwp';
+  give(ab,'application/octet-stream',outName(ext),'파일 '+n+'개를 차례대로 이었어요.'+(ext==='hwp'?' (HWPX로 저장이 안 되어 HWP로 저장했어요.)':''));
 }); };
 paint(); helperCheck();
 </script>

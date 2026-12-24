@@ -10,6 +10,9 @@ $hasHwp = $false
 try { $null = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Hwp.exe' -ErrorAction Stop; $hasHwp = $true } catch {}
 if (-not $hasHwp) { foreach ($r in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) { if ($r -and ((Test-Path (Join-Path $r 'Hnc')) -or (Test-Path (Join-Path $r 'HNC')))) { $hasHwp = $true } } }
 if (-not $hasHwp) { Write-Host '  이 컴퓨터에서 한글 프로그램을 찾지 못했습니다. 설치하지 않고 끝냅니다.' -ForegroundColor Yellow; return }
+# 전에 켜 둔 도우미가 있으면 끈다(끄지 않으면 옛 도우미가 계속 돈다)
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*ClassAppsHwpHelper*helper.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Milliseconds 500
 # 2) 복사
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 Copy-Item (Join-Path $src 'helper.ps1') (Join-Path $dst 'helper.ps1') -Force
